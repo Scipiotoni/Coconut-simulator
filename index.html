@@ -111,6 +111,13 @@ kbd{font:600 11px Inter,sans-serif;background:#fff;color:#14202e;border-radius:5
 .aimHud small{font-size:11.5px;opacity:.85;line-height:1.7}.aimHud kbd{font-size:10px;padding:0 5px}.aimHud .tc{display:none}
 @media(pointer:coarse){.pad.mv{display:grid}.shopTip{bottom:270px}.shopTip span{display:none}.aimHud{bottom:270px}.aimHud .kb{display:none}.aimHud .tc{display:block}}
 @media(prefers-reduced-motion:reduce){.ban b.pop,#shopList li.no{animation:none}}
+/* account code */
+.acct{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}.acct span{font-size:14px;margin-right:4px}
+.acct b{font:600 20px/1 Inter,sans-serif;letter-spacing:.1em;color:#ffe066;font-variant-numeric:tabular-nums;min-width:5.4em;margin-right:auto}
+.acct button,.acctLoad button,#acctYes{font:500 13px Inter,sans-serif;color:#fff;background:rgba(10,18,30,.34);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:0 12px;min-height:32px;cursor:pointer}
+.acct button:hover,.acctLoad button:hover{background:rgba(255,255,255,.12)}#acctYes{background:#ffe066;color:#14202e;border-color:#ffe066;font-weight:600}
+.acctLoad{display:flex;gap:8px;margin-bottom:6px}.acctLoad .txt{flex:1;min-width:0}
+#acctMsg:empty{display:none}
 /* name field and leaderboard in the pause menu */
 .txt{font:500 14px Inter,sans-serif;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:0 12px;min-height:36px;width:100%}
 .txt:focus{outline:2px solid #ffe066;outline-offset:1px}.txt::placeholder{color:rgba(255,255,255,.45)}
@@ -221,6 +228,12 @@ kbd{font:600 11px Inter,sans-serif;background:#fff;color:#14202e;border-radius:5
   <p class="mnote" id="lockNote"></p>
   <div class="mcols">
     <div>
+      <section class="msec"><h3>Account <span id="acctState"></span></h3>
+        <div class="acct"><span>Code</span><b id="acctCode">……</b><button id="acctShow">Show</button><button id="acctCopy">Copy</button></div>
+        <p class="msmall">Your progress is saved to this code. On another device, enter it here to carry on. Anyone with the code can play as you.</p>
+        <div class="acctLoad"><input id="acctIn" class="txt" type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Another code, e.g. 123456" aria-label="Load another account by its 6-digit code"><button id="acctLoad">Load</button></div>
+        <p class="msmall" id="acctMsg" aria-live="polite"></p><div class="row"><button id="acctYes" hidden>Load this account</button></div>
+      </section>
       <section class="msec"><h3>Settings</h3>
         <div class="mrow"><label for="nameIn">Your name</label><input id="nameIn" class="txt" type="text" maxlength="18" autocomplete="off" spellcheck="false" placeholder="Coconut"></div>
         <div class="mrow stack"><span>Time of day</span><div class="row" role="group" aria-label="Time of day">
@@ -820,7 +833,7 @@ const SHOP=[
 const MOVECHIP={dj:['Space×2','Double jump'],triple:['Space×3','Triple jump'],punch:['F','Punch'],kick:['G','Kick'],dash:['Q','Dash'],pound:['X','Pound'],fling:['R','Fling'],cannon:['C','Cannon'],glide:['Hold Space','Glide'],spring:['✓','Spring'],turbo:['✓','Waxed'],magnet:['✓','Magnet']};
 const own={};let bananas=0,banTotal=0;
 try{const sv=JSON.parse(localStorage.getItem('coco-shop')||'{}');bananas=Math.max(0,sv.b|0);banTotal=Math.max(0,sv.t|0);if(Array.isArray(sv.o))for(const id of sv.o)if(SHOP.some(s=>s.id===id))own[id]=1}catch(e){}
-const saveShop=()=>{try{localStorage.setItem('coco-shop',JSON.stringify({b:bananas,t:banTotal,o:Object.keys(own)}))}catch(e){}};
+const saveShop=()=>{try{localStorage.setItem('coco-shop',JSON.stringify({b:bananas,t:banTotal,o:Object.keys(own)}))}catch(e){}markSaveDirty()};
 try{const sv=JSON.parse(localStorage.getItem('coco-shop')||'{}');if(Array.isArray(sv.o)&&sv.o.includes('bazooka')){bananas+=35;saveShop()}}catch(e){}/* the bazooka is gone: refund it */
 let shopOpen=false,shopSel=0,onStall=false,dashT=0,dashSpd=0,boostT=0,airJ=0,airDash=false,spaceAir=false,gliding=false,pounding=false,kickSpin=0,shakeT=0;
 let puffP,banP,parasol,BGEO,BUNCHGEO,shopKeeper=null,stallFlag=null;
@@ -838,7 +851,7 @@ const TOOLINFO={punch:['Boxing glove','Punches whoever is in front of you','Punc
 let equipped=null,toolsOn=false,toolSel=0,toolAcc=0;try{const q=localStorage.getItem('coco-tool');if(TOOLS.includes(q))equipped=q}catch(er){}
 const hasTools=()=>TOOLS.some(id=>own[id]);
 function fixEquip(){if(!equipped||!own[equipped])equipped=TOOLS.find(id=>own[id])||null}
-function equip(id){if(!own[id])return;equipped=id;try{localStorage.setItem('coco-tool',id)}catch(er){}renderMoves()}
+function equip(id){if(!own[id])return;equipped=id;try{localStorage.setItem('coco-tool',id)}catch(er){}renderMoves();markSaveDirty()}
 function renderMoves(){fixEquip();const el=$('moves');el.innerHTML='';
   const chip=(k,n,cls,cdId)=>{const sp=document.createElement('span'),kb=document.createElement('kbd');kb.textContent=k;sp.append(kb,n);if(cls)sp.className=cls;if(cdId){sp.dataset.cd=cdId;sp.dataset.label=n}el.appendChild(sp)};
   if(equipped)chip('E',TOOLINFO[equipped][0],'eq',equipped);if(hasTools())chip('F','Tools');
@@ -1197,7 +1210,7 @@ const vel=new T.Vector3(),keys={};let th=.6,ph=1.32,rad=1.4,tth=th,tph=ph,trad=r
 let state='loading',growth=0,age=0,gen=1,shellN=0,progLoaded=false,jumps=0,dist=0,sandDist=0,grounded=true,inWater=false,shaded=false,indoor=null,surf='sand',standTag='',growT=0,newPalm=null;
 const flags={},visited={};const camTarget=new T.Vector3();
 /* progress that is not already kept elsewhere (bananas, moves and the climb save themselves) */
-function saveProg(){if(!progLoaded)return;try{localStorage.setItem('coco-prog',JSON.stringify({d:Object.keys(done),g:gen,s:shellN,j:jumps}))}catch(e){}}
+function saveProg(){if(!progLoaded)return;try{localStorage.setItem('coco-prog',JSON.stringify({d:Object.keys(done),g:gen,s:shellN,j:jumps}))}catch(e){}markSaveDirty()}
 try{const sv=JSON.parse(localStorage.getItem('coco-prog')||'{}');if(Array.isArray(sv.d))for(const id of sv.d)if(GOALS.some(q=>q[0]===id))markDone(id);gen=Math.max(1,sv.g|0||1);shellN=Math.max(0,sv.s|0);jumps=Math.max(0,sv.j|0)}catch(e){}progLoaded=true;
 function jump(){if(state!=='coco'||shopOpen||aiming)return;
   if(!grounded){spaceAir=true;if(pounding||inWater)return;const mj=own.triple?2:own.dj?1:0;if(airJ>=mj)return;
@@ -1265,7 +1278,7 @@ function syncMenu(){$('goalsN').textContent=`${GOALS.filter(g=>done[g[0]]).lengt
   $('pkGo').textContent=pk.active?'Quit the climb':'Go to the start';
   $('mSkyInfo').textContent=pk.done?`Summit reached in ${fmtT(pk.t)}. Best ${fmtT(pk.bestTime)}.`:pk.active?`Platform ${pk.max} of ${PKN} · ${fmtT(pk.t)} · ${pk.falls} falls.`+(pk.savedCp?` Quit takes you back down; checkpoint ${pk.savedCp} stays saved.`:''):pk.savedCp?`Checkpoint ${pk.savedCp} is saved. Best so far: platform ${pk.best}.`:`${PKN} platforms, ${CPS.length} checkpoints. Best so far: platform ${pk.best}.`;
   $('lockNote').textContent=coarse?'':lockBlocked?'This window does not allow mouse capture, so drag on the beach to look around.':started?'Resume captures the mouse again. Esc frees it and brings you back here.':'Play captures the mouse, so moving it looks around. No dragging. Press Esc any time to free the mouse and pause.';
-  $('nameIn').value=myName;$('nameIn').placeholder=nameOf();renderBoard();
+  $('nameIn').value=myName;$('nameIn').placeholder=nameOf();renderBoard();renderAcct();
   $('sens').value=sens;$('sensV').textContent=sens.toFixed(1)+'×';$('invBtn').textContent=invY?'Inverted':'Normal';$('invBtn').setAttribute('aria-pressed',invY);renderKeys()}
 $('resumeBtn').addEventListener('click',e=>{e.stopPropagation();closeMenu(e.detail>0)});
 $('menuBtn').addEventListener('click',e=>{e.stopPropagation();e.currentTarget.blur();startMusic();openMenu()});
@@ -1413,18 +1426,24 @@ class Relay{constructor(pid){this.me=pid.replace(/[^a-zA-Z0-9_-]/g,'')+'-'+Math.
       onPeers:(fn,err)=>{self.peerFns.add(fn);setTimeout(()=>self.emitPeers(),0);return()=>self.peerFns.delete(fn)},
       on:(topic,fn)=>{if(!self.evFns.has(topic))self.evFns.set(topic,new Set());self.evFns.get(topic).add(fn);return()=>self.evFns.get(topic).delete(fn)},
       emit:async(topic,data)=>{if(!self.client||!self.client.publish(`${NET_PREFIX}/ev/${topic}`,JSON.stringify({from:self.me,data})))throw{code:'unavailable'}}};
-    this.db={collection:coll=>({doc:id=>({set:async data=>{if(!self.client||!self.client.publish(`${NET_PREFIX}/db/${coll}/${id}`,JSON.stringify(data),true))throw{code:'unavailable'}}}),
+    this.waiters=new Map();
+    this.db={collection:coll=>({doc:id=>({set:async data=>{if(!self.client||!self.client.publish(`${NET_PREFIX}/db/${coll}/${id}`,JSON.stringify(data),true))throw{code:'unavailable'}},
+        delete:async()=>{if(!self.client||!self.client.publish(`${NET_PREFIX}/db/${coll}/${id}`,'',true))throw{code:'unavailable'}},
+        /* read one retained document: subscribe to just its topic and wait briefly for the broker to hand it over */
+        get:()=>new Promise(res=>{const t=`${NET_PREFIX}/db/${coll}/${id}`;if(!self.client||!self.connected){res({exists:false,unavailable:true,data:()=>undefined});return}
+          const fin=v=>{clearTimeout(tm);self.waiters.delete(t);res(v)},tm=setTimeout(()=>fin({exists:false,data:()=>undefined}),4000);
+          self.waiters.set(t,d=>fin({exists:!!d,data:()=>d||undefined}));self.client.subscribe(t)})}),
       onSnapshot:(next,err)=>{if(!self.snapFns.has(coll))self.snapFns.set(coll,new Set());self.snapFns.get(coll).add(next);setTimeout(()=>self.emitColl(coll),0);return()=>self.snapFns.get(coll).delete(next)}})}}
   start(timeoutMs=10000){setInterval(()=>this.tick(),1000);
     const attempt=()=>{const url=this.urls[this.brokerIdx++%this.urls.length],c=new MqttClient({url,clientId:this.me,keepAlive:30,will:{topic:`${NET_PREFIX}/presence/${this.me}`,payload:''}});
       const timer=setTimeout(()=>{if(c.connected)return;c.close();attempt()},timeoutMs);
       c.onConnect=()=>{clearTimeout(timer);this.client=c;this.connected=true;if(this.onStatus)this.onStatus(true);if(this.myPresence)this.sendPresence(true)};
       c.onClose=()=>{this.connected=false;if(this.onStatus)this.onStatus(false)};c.onMessage=(t,p)=>this.onMessage(t,p);
-      for(const s of['db/+/+','presence/+','ev/+'])c.subscribe(`${NET_PREFIX}/${s}`);c.connect()};attempt()}
+      for(const s of['db/scores/+','presence/+','ev/+'])c.subscribe(`${NET_PREFIX}/${s}`);c.connect()};attempt()}
   onMessage(topic,payload){const rest=topic.slice(NET_PREFIX.length+1).split('/');
     if(rest[0]==='presence'){const id=rest[1];if(!id||id===this.me)return;if(!payload)this.peers.delete(id);else{const d=mParse(payload);if(d)this.peers.set(id,{presence:d,seen:Date.now()})}this.emitPeers();return}
     if(rest[0]==='ev'){const d=mParse(payload);if(!d||typeof d.from!=='string')return;const fns=this.evFns.get(rest[1]);if(fns)for(const fn of fns)fn({topic:rest[1],peer:d.from,by:null,isMe:d.from===this.me,sameTab:d.from===this.me,kind:'viewer',guest:false,data:d.data});return}
-    if(rest[0]==='db'&&rest[1]&&rest[2]){let m=this.docs.get(rest[1]);if(!m)this.docs.set(rest[1],m=new Map());if(!payload)m.delete(rest[2]);else{const d=mParse(payload);if(!d)return;m.set(rest[2],d)}this.emitColl(rest[1])}}
+    if(rest[0]==='db'&&rest[1]&&rest[2]){const w=this.waiters.get(topic);if(w){w(payload?mParse(payload):null);if(rest[1]!=='scores')return}let m=this.docs.get(rest[1]);if(!m)this.docs.set(rest[1],m=new Map());if(!payload)m.delete(rest[2]);else{const d=mParse(payload);if(!d)return;m.set(rest[2],d)}this.emitColl(rest[1])}}
   emitColl(coll){const m=this.docs.get(coll)||new Map(),docs=[...m.entries()].map(([id,d])=>({id,exists:true,data:()=>d})),fns=this.snapFns.get(coll);if(fns)for(const fn of fns)fn({docs,fromCache:false})}
   peerList(){const list=[...this.peers.entries()].map(([peer,p])=>({peer,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:p.presence}));
     list.push({peer:this.me,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:this.myPresence||{}});return list}
@@ -1439,7 +1458,7 @@ const cleanName=v=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f-\u009f\u20
 const PID=(()=>{try{let v=localStorage.getItem('coco-pid');if(!v||!/^[a-z0-9]{6,20}$/.test(v)){v=(Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4)).replace(/[^a-z0-9]/g,'');localStorage.setItem('coco-pid',v)}return v}catch(e){return 'p'+Math.random().toString(36).slice(2,10)}})();
 let myName='';try{myName=cleanName(localStorage.getItem('coco-name')||'')}catch(e){}
 const nameOf=()=>myName||profName||'Coconut '+PID.slice(0,4).toUpperCase();
-function setMyName(v){myName=cleanName(v);try{localStorage.setItem('coco-name',myName)}catch(e){}renderPlayers();maybeSendScore(true);if(menuOn)renderBoard()}
+function setMyName(v){myName=cleanName(v);try{localStorage.setItem('coco-name',myName)}catch(e){}markSaveDirty();renderPlayers();maybeSendScore(true);if(menuOn)renderBoard()}
 const num=(v,a,b)=>typeof v==='number'&&isFinite(v)?clamp(v,a,b):null;
 function upsertRemote(pe){const pr=pe.presence||{},pp=pr.p,q=pr.q;if(!Array.isArray(pp)||pp.length!==3)return;const x=num(pp[0],-6000,6000),y=num(pp[1],-50,3000),z=num(pp[2],-6000,6000);if(x===null||y===null||z===null)return;
   let r=remotes.get(pe.peer);if(!r){const g=new T.Group(),b=new T.Group();b.scale.setScalar(R);b.rotation.set(-1.3,.15,.08);g.add(b);const ci=num(pr.c,0,PCOL.length-1)|0;
@@ -1457,14 +1476,65 @@ function renderPlayers(){const ul=$('players');ul.innerHTML='';const add=(n,c)=>
 async function initRoom(){
   if(IN_CLAUDE){netMode='claude';try{room=await claude.use('room')}catch(e){room=null}try{userCap=await claude.use('user')}catch(e){userCap=null}try{db=await claude.use('db')}catch(e){db=null}
     if(userCap){try{scoreId=await userCap.id()}catch(e){}try{const me=await userCap.me();profName=cleanName(me&&me.name)}catch(e){}}}
-  else{netMode='relay';const rl=new Relay(PID);room=rl.room;db=rl.db;scoreId=PID;rl.onStatus=c=>{netUp=c;renderPlayers();if(menuOn)renderBoard();if(c)maybeSendScore(true)};rl.start()}
-  renderPlayers();if(db)initScores();if(!room)return;
+  else{netMode='relay';const rl=new Relay(PID);room=rl.room;db=rl.db;scoreId=null;rl.onStatus=c=>{netUp=c;renderPlayers();if(menuOn)renderBoard();if(c){syncAccount();maybeSendScore(true)}};rl.start();setTimeout(()=>ensureCode(),8000)}
+  renderPlayers();if(db)initScores();if(netMode==='claude'){if(db)syncAccount();else ensureCode()}if(!room)return;
   room.on('punch',gotPunched,()=>{});
   room.onPeers(ch=>{for(const pe of ch.left)removeRemote(pe.peer);for(const pe of ch.peers){if(pe.sameTab){myPeer=pe.peer;continue}if(pe.kind!=='viewer')continue;
       const h=pe.presence&&pe.presence.hit;if(h&&typeof h==='object'&&h.to===myPeer){if(!remotes.has(pe.peer))seenHit[pe.peer]=h.n;else punchedBy(pe.peer,pe.by,h)}upsertRemote(pe)}
     const live=new Set(ch.peers.map(p=>p.peer));for(const k of[...remotes.keys()])if(!live.has(k))removeRemote(k);renderPlayers()},()=>{});
   setInterval(()=>{if(!room||state==='loading')return;const p=coco.position,q=coco.quaternion,r3=v=>Math.round(v*1000)/1000;
     room.presence({p:[r3(p.x),r3(p.y),r3(p.z)],q:[r3(q.x),r3(q.y),r3(q.z),r3(q.w)],s:r3(coco.scale.x),c:myColor,g:gen,gold:isGold?1:0,n:nameOf(),h:Math.round(pk.active?PK[pk.max].y1-PK[0].y1:0),hit:performance.now()-lastHitAt<1500?lastHit:null}).catch(()=>{})},100)}
+
+/* =================== accounts: a 6-digit code carries your progress to any other device ===================
+   Progress lives in this browser and is copied to the cloud under a hash of the code (the leaderboard's backend:
+   Claude's database inside Claude, the public relay elsewhere). Enter the code on another device to carry on there.
+   Six digits keep it easy to type, not secret-proof: anyone who has (or guesses) a code can load it. */
+var saveDirty=false,bootDone=false;
+let acct=null,acctHash=null,acctFresh=false,acctSynced=false,acctSyncing=false,acctShown=false,acctState='',pendingLoad=null,codeP=null;
+function markSaveDirty(){if(!bootDone)return;saveDirty=true;try{localStorage.setItem('coco-saved-u',String(Date.now()))}catch(e){}}
+const localStamp=()=>{try{return +localStorage.getItem('coco-saved-u')||0}catch(e){return 0}};
+async function hashCode(c){const txt='coconut-sim/v1/'+c;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));return 'a'+[...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}
+  catch(e){let h=2166136261;for(let i=0;i<txt.length;i++){h^=txt.charCodeAt(i);h=Math.imul(h,16777619)}return 'f'+(h>>>0).toString(16)}}
+function newCode(){const a=new Uint32Array(1);try{crypto.getRandomValues(a)}catch(e){a[0]=Math.floor(Math.random()*4294967296)}return String(100000+a[0]%900000)}
+function exportSave(){return{v:1,u:localStamp()||Date.now(),shop:{b:bananas,t:banTotal,o:Object.keys(own)},tool:equipped||'',pk:{a:pk.attempts,b:pk.best,t:pk.bestTime,cp:pk.savedCp,ct:pk.savedT},gold:isGold?1:0,prog:{d:Object.keys(done),g:gen,s:shellN,j:jumps},name:myName}}
+/* write a save into this browser's storage (the same keys the game reads at start) and restart with it */
+function applySave(d,code){try{const S=(k,v)=>localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v)),n=v=>typeof v==='number'&&isFinite(v)?v:0,list=v=>Array.isArray(v)?v.filter(x=>typeof x==='string').slice(0,60):[];
+    if(d.shop&&typeof d.shop==='object')S('coco-shop',{b:Math.max(0,n(d.shop.b)|0),t:Math.max(0,n(d.shop.t)|0),o:list(d.shop.o)});
+    S('coco-tool',typeof d.tool==='string'?d.tool.slice(0,20):'');
+    if(d.pk&&typeof d.pk==='object')S('coco-pk',{a:n(d.pk.a)|0,b:clamp(n(d.pk.b)|0,0,PKN),t:Math.max(0,n(d.pk.t)),cp:n(d.pk.cp)|0,ct:Math.max(0,n(d.pk.ct))});
+    S('coco-gold',d.gold===1?'1':'0');
+    if(d.prog&&typeof d.prog==='object')S('coco-prog',{d:list(d.prog.d),g:Math.max(1,n(d.prog.g)|0),s:Math.max(0,n(d.prog.s)|0),j:Math.max(0,n(d.prog.j)|0)});
+    S('coco-name',cleanName(d.name));S('coco-saved-u',String(n(d.u)||Date.now()));if(code)S('coco-acct',code)}catch(e){return false}
+  bootDone=false;location.reload();return true}
+async function cloudGet(h){if(!db)return{unavailable:true};try{const sn=await db.collection('saves').doc(h).get();return sn&&sn.exists?{exists:true,data:sn.data()||{}}:{exists:false,unavailable:!!(sn&&sn.unavailable)}}catch(e){return{unavailable:true}}}
+async function pushSave(force){if(!acctSynced||!db||(!saveDirty&&!force))return;saveDirty=false;setAcctState('saving');
+  try{await db.collection('saves').doc(acctHash).set(exportSave());setAcctState('saved')}catch(e){saveDirty=true;setAcctState('local')}}
+setInterval(()=>pushSave(false),10000);addEventListener('pagehide',()=>pushSave(false));document.addEventListener('visibilitychange',()=>{if(document.hidden)pushSave(false)});
+/* make sure this device has a code: a fresh one that nobody uses yet (checked when the cloud is reachable) */
+function ensureCode(){if(codeP)return codeP;return codeP=(async()=>{let a=null;try{a=localStorage.getItem('coco-acct')}catch(e){}
+  if(!/^\d{6}$/.test(a||'')){a=newCode();for(let i=0;i<4;i++){const r=await cloudGet(await hashCode(a));if(!r.exists)break;a=newCode()}try{localStorage.setItem('coco-acct',a)}catch(e){}acctFresh=true;markSaveDirty()}
+  acct=a;acctHash=await hashCode(a);if(netMode==='relay')scoreId=acctHash;renderAcct();maybeSendScore(true)})()}
+/* first contact with the cloud: take newer progress from another device, or upload ours */
+async function syncAccount(){if(acctSynced||acctSyncing||!db)return;acctSyncing=true;try{await ensureCode();const r=await cloudGet(acctHash);if(r.unavailable)return;
+    if(r.exists&&!acctFresh&&(+r.data.u||0)>localStamp()+500){applySave(r.data,null);return}
+    acctSynced=true;if(!r.exists||(+r.data.u||0)<localStamp()||saveDirty)pushSave(true);else setAcctState('saved');
+    if(netMode==='relay'&&scoreId!==PID){const d=db.collection('scores').doc(PID);if(d.delete)d.delete().catch(()=>{})}/* drop the old per-device leaderboard entry */
+    maybeSendScore(true)}finally{acctSyncing=false}}
+async function loadAccount(code){code=String(code||'').replace(/\D/g,'');pendingLoad=null;$('acctYes').hidden=true;
+  if(code.length!==6)return acctMsg('Type the 6 digits of the code.');if(code===acct)return acctMsg('That is already your account.');
+  if(!db)return acctMsg('Accounts need the online beach, which this window cannot reach.');acctMsg('Looking for that account…');
+  const r=await cloudGet(await hashCode(code));if(r.unavailable)return acctMsg('Cannot reach the cloud right now. Try again in a moment.');if(!r.exists)return acctMsg('No account found with that code.');
+  const d=r.data,b=d.pk&&typeof d.pk.b==='number'?d.pk.b|0:0,ban=d.shop&&typeof d.shop.b==='number'?d.shop.b|0:0;pendingLoad={code,data:d};
+  acctMsg(`Found ${cleanName(d.name)||'an account'}: best platform ${b}, ${ban} bananas. Loading it replaces the progress on this device (your current code keeps it in the cloud).`);$('acctYes').hidden=false}
+function acctMsg(t){$('acctMsg').textContent=t}
+function setAcctState(st){acctState=st;renderAcct()}
+function renderAcct(){const el=$('acctCode');if(!el)return;el.textContent=acct?(acctShown?acct.slice(0,3)+' '+acct.slice(3):'••• •••'):'……';$('acctShow').textContent=acctShown?'Hide':'Show';
+  $('acctState').textContent=!acct?'setting up…':acctState==='saving'?'saving…':acctState==='saved'?'saved to the cloud':acctSynced?'':'saved on this device'}
+$('acctShow').addEventListener('click',e=>{e.stopPropagation();acctShown=!acctShown;renderAcct()});
+$('acctCopy').addEventListener('click',e=>{e.stopPropagation();if(!acct)return;const done2=()=>acctMsg('Code copied.');try{navigator.clipboard.writeText(acct).then(done2,()=>{acctShown=true;renderAcct();acctMsg('Copy it from above: '+acct)})}catch(er){acctShown=true;renderAcct()}});
+$('acctLoad').addEventListener('click',e=>{e.stopPropagation();loadAccount($('acctIn').value)});
+$('acctIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();loadAccount($('acctIn').value)}});
+$('acctYes').addEventListener('click',async e=>{e.stopPropagation();if(!pendingLoad)return;const pl=pendingLoad;pendingLoad=null;$('acctYes').hidden=true;acctMsg('Loading…');await pushSave(false);applySave(pl.data,pl.code)});
 
 /* =================== leaderboard: best sky-climb platform, then fastest time to the top =================== */
 const scores=new Map();let scoresLoaded=false,scoreSent='';
@@ -1513,7 +1583,7 @@ const nextZone=st=>st<=HZ_START?((CPS.find(c=>c>st)||PKN)>HZ_START?HZONES[0]:nul
 const zoneLine=zn=>zn.types.length===1?HZLINE[zn.types[0]]:zn.n===HZONES.length-1||zn.n===14?`The final stretch: ${hzLabel(zn).toLowerCase()}. Everything at once.`:`Mixed stretch: ${hzLabel(zn).toLowerCase()}.`;
 const pk={cp:0,savedCp:0,savedT:0,falls:0,cpFlags:[],active:false,done:false,t:0,max:0,stand:-1,lastStand:-1,near:0,sect:-1,respawn:0,attempts:0,best:0,bestTime:0,alt:0};
 try{const sv=JSON.parse(localStorage.getItem('coco-pk')||'{}');pk.attempts=sv.a|0;pk.best=sv.b|0;pk.bestTime=+sv.t||0;pk.savedCp=CPSET.has(sv.cp)?sv.cp:0;pk.savedT=+sv.ct||0}catch(e){}
-const pkSave=()=>{try{localStorage.setItem('coco-pk',JSON.stringify({a:pk.attempts,b:pk.best,t:pk.bestTime,cp:pk.savedCp,ct:pk.savedT}))}catch(e){}};
+const pkSave=()=>{try{localStorage.setItem('coco-pk',JSON.stringify({a:pk.attempts,b:pk.best,t:pk.bestTime,cp:pk.savedCp,ct:pk.savedT}))}catch(e){}markSaveDirty()};
 function genParkour(){const rnd=mulberry(20261127),A0=195*Math.PI/180;let a=A0,x=6,z=-12,y=baseH(6,-12)+.32,prevHalf=1.2;
   PK.push({kind:'deck',type:'cyl',cx:x,cz:z,r:1.2,vr:1.2,y1:y,y0:y-.5,move:null,idx:0,bx:x,bz:z,by:y,dx:0,dy:0,dz:0});
   for(let i=1;i<=PKN;i++){if(i>HZ_START){({a,x,z,y,prevHalf}=genHzPlatform(i,a,x,z,y,prevHalf,A0));continue}
@@ -1858,7 +1928,7 @@ function respawnStart(){respawnAt(pk.active?pk.cp:0)}
 function pkFinish(){pk.active=false;pk.done=true;pk.best=PKN;pk.savedCp=0;pk.savedT=0;if(!pk.bestTime||pk.t<pk.bestTime)pk.bestTime=pk.t;pkSave();complete('sky');complete('space');setGold(true);
   toast('You reached the stars!',`2000 platforms in ${fmtT(pk.t)} with ${pk.falls} falls`);say('You stand on the moon. You are now a golden coconut. Forever.')}
 let isGold=false;try{isGold=localStorage.getItem('coco-gold')==='1'}catch(e){}
-function setGold(on){isGold=on;body.children[0].material=on?M.gold:M.husk;fuzz.visible=!on;try{localStorage.setItem('coco-gold',on?'1':'0')}catch(e){}}
+function setGold(on){isGold=on;body.children[0].material=on?M.gold:M.husk;fuzz.visible=!on;try{localStorage.setItem('coco-gold',on?'1':'0')}catch(e){}markSaveDirty()}
 /* sky climb from the menu: back to this run's checkpoint, continue from the saved one, or quit to the start (the saved checkpoint stays) */
 $('pkBack').addEventListener('click',e=>{e.stopPropagation();if(state!=='coco'||!pk.active||!pk.cp)return;respawnAt(pk.cp);say(`Back at checkpoint ${pk.cp}.`);closeMenu(e.detail>0)});
 $('pkCont').addEventListener('click',e=>{e.stopPropagation();if(state!=='coco'||!pk.savedCp)return;
@@ -1924,7 +1994,7 @@ function checkWater(){for(const m of[waterNear,waterFar]){try{const pr=renderer.
   document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{setTime(b.dataset.t);say({morning:'The sun rises. A fine day to roll.',noon:'Noon. The sun is directly above you. It does not care.',sunset:'The sky turns orange. Very nice for a coconut.',night:'Night falls. The houses glow. The crabs keep walking sideways.'}[b.dataset.t])}));
   if(isGold)setGold(true);
   const sx=0,sz=-8;ensureChunks(sx,sz,.6);coco.position.set(sx,sandSupport(sx,sz,0)+.02,sz);camTarget.copy(coco.position);
-  await step('Ready',100);$('load').classList.remove('on');state='coco';renderPlayers();initRoom();
+  await step('Ready',100);$('load').classList.remove('on');state='coco';bootDone=true;renderPlayers();initRoom();
   paused=false;frame();paused=true;openMenu();
   renderer.setAnimationLoop(frame);
 }catch(err){console.error(err);$('err').textContent='Something went wrong while building the beach: '+(err&&err.message||err);$('err').style.display='grid';$('load').classList.remove('on')}})();
