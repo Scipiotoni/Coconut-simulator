@@ -28,4 +28,5 @@ Inside Claude (the artifact version) the game uses Claude's own live room and da
 
 - **Leaderboard** (Esc → Leaderboard): everyone ranked by the highest sky-climb platform they reached, then by the fastest time to the top. Scores are kept on the broker, so they stay when players leave.
 - **Your name**: Esc → Settings → Your name. It shows above your coconut and on the leaderboard.
+- **Account code** (Esc → Account): your progress is also saved online under a 6-digit code. Type the code on another device and press **Load** to carry on there. **New account** and **Log out** keep your current progress online under its code, then start this device from scratch with a new code. Write the old code down first: it is the only way back.
 - **Progress** is saved in your browser: bananas, bought tools, life goals, generation, sky-climb checkpoint and best, golden coconut, and settings. It stays as long as you use the same browser and don't clear the site's data.

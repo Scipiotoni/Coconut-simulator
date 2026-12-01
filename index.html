@@ -117,7 +117,7 @@ kbd{font:600 11px Inter,sans-serif;background:#fff;color:#14202e;border-radius:5
 .acct button,.acctLoad button,#acctYes{font:500 13px Inter,sans-serif;color:#fff;background:rgba(10,18,30,.34);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:0 12px;min-height:32px;cursor:pointer}
 .acct button:hover,.acctLoad button:hover{background:rgba(255,255,255,.12)}#acctYes{background:#ffe066;color:#14202e;border-color:#ffe066;font-weight:600}
 .acctLoad{display:flex;gap:8px;margin-bottom:6px}.acctLoad .txt{flex:1;min-width:0}
-#acctMsg:empty{display:none}
+#acctMsg:empty{display:none}.acctConfirm{margin-bottom:8px}.acctConfirm:not(:has(button:not([hidden]))){display:none}.acctFresh button{min-height:32px;font-size:13px}
 /* name field and leaderboard in the pause menu */
 .txt{font:500 14px Inter,sans-serif;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:0 12px;min-height:36px;width:100%}
 .txt:focus{outline:2px solid #ffe066;outline-offset:1px}.txt::placeholder{color:rgba(255,255,255,.45)}
@@ -232,7 +232,8 @@ kbd{font:600 11px Inter,sans-serif;background:#fff;color:#14202e;border-radius:5
         <div class="acct"><span>Code</span><b id="acctCode">……</b><button id="acctShow">Show</button><button id="acctCopy">Copy</button></div>
         <p class="msmall">Your progress is saved to this code. On another device, enter it here to carry on. Anyone with the code can play as you.</p>
         <div class="acctLoad"><input id="acctIn" class="txt" type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Another code, e.g. 123456" aria-label="Load another account by its 6-digit code"><button id="acctLoad">Load</button></div>
-        <p class="msmall" id="acctMsg" aria-live="polite"></p><div class="row"><button id="acctYes" hidden>Load this account</button></div>
+        <p class="msmall" id="acctMsg" aria-live="polite"></p><div class="row acctConfirm"><button id="acctYes" hidden>Load this account</button><button id="acctNo" hidden>Cancel</button></div>
+        <div class="row acctFresh"><button id="acctNew">New account</button><button id="acctOut">Log out</button></div>
       </section>
       <section class="msec"><h3>Settings</h3>
         <div class="mrow"><label for="nameIn">Your name</label><input id="nameIn" class="txt" type="text" maxlength="18" autocomplete="off" spellcheck="false" placeholder="Coconut"></div>
@@ -1506,10 +1507,27 @@ function applySave(d,code){try{const S=(k,v)=>localStorage.setItem(k,typeof v===
     if(d.prog&&typeof d.prog==='object')S('coco-prog',{d:list(d.prog.d),g:Math.max(1,n(d.prog.g)|0),s:Math.max(0,n(d.prog.s)|0),j:Math.max(0,n(d.prog.j)|0)});
     S('coco-name',cleanName(d.name));S('coco-saved-u',String(n(d.u)||Date.now()));if(code)S('coco-acct',code);
     if(code&&localStorage.getItem('coco-acct')!==code)return false}catch(e){return false}
-  bootDone=false;leaving=true;paused=true;try{renderer.setAnimationLoop(null)}catch(e){}
+  restartPage('Account loaded.');return true}
+/* stop this page from saving anything more, then restart it; if the browser has not restarted it after a few seconds,
+   say so and offer a button instead of hanging on "Loading…" */
+function restartPage(done){bootDone=false;leaving=true;paused=true;try{renderer.setAnimationLoop(null)}catch(e){}
   try{location.reload()}catch(e){}
-  /* if the browser has not restarted the page after a few seconds, say so and offer a button instead of hanging on "Loading…" */
-  setTimeout(()=>{reloadAsk=true;acctMsg('Account loaded. Tap Reload to start playing with it.');const y=$('acctYes');y.textContent='Reload';y.hidden=false},4000);return true}
+  setTimeout(()=>{reloadAsk=true;acctMsg(done+' Tap Reload to start playing.');const y=$('acctYes');y.textContent='Reload';y.hidden=false;$('acctNo').hidden=true},4000)}
+/* New account and Log out both keep the current progress in the cloud under its code, wipe it from this device and
+   start over with a brand-new code (ensureCode makes one on the next start). Settings like music and controls stay. */
+const PROGRESS_KEYS=['coco-shop','coco-tool','coco-pk','coco-gold','coco-prog','coco-name','coco-saved-u','coco-acct'];
+let pendingFresh='';
+function askFresh(kind){pendingLoad=null;pendingFresh=kind;const what=kind==='out'?'Log out':'Start a new account';
+  const safe=acct&&acctSynced?`Your progress stays saved under code ${acct.slice(0,3)} ${acct.slice(3)}. Write it down: it is the only way back to this account.`
+    :acct?`Your code is ${acct.slice(0,3)} ${acct.slice(3)}, but this device has not reached the online beach yet, so progress made here may be lost.`
+    :'This device has no code yet, so its progress will be lost.';
+  acctMsg(`${what}? ${safe} This device then starts from scratch with a new code.`);acctShown=true;renderAcct();
+  const y=$('acctYes');y.textContent=kind==='out'?'Log out':'Start new account';y.hidden=false;$('acctNo').hidden=false}
+async function doFresh(kind){$('acctYes').hidden=true;$('acctNo').hidden=true;acctMsg(kind==='out'?'Logging out…':'Making a new account…');
+  try{await Promise.race([pushSave(false),new Promise(r=>setTimeout(r,2500))])}catch(er){}
+  try{for(const k of PROGRESS_KEYS)localStorage.removeItem(k);if(localStorage.getItem('coco-acct'))throw 0}
+  catch(er){acctMsg('This browser would not let the game change its saved progress, so nothing was changed. If you opened the game from inside another app, open it in Chrome instead and try again.');return}
+  restartPage(kind==='out'?'Logged out.':'New account ready.')}
 async function cloudGet(h){if(!db)return{unavailable:true};try{const sn=await db.collection('saves').doc(h).get();return sn&&sn.exists?{exists:true,data:sn.data()||{}}:{exists:false,unavailable:!!(sn&&sn.unavailable)}}catch(e){return{unavailable:true}}}
 async function pushSave(force){if(!acctSynced||!db||(!saveDirty&&!force))return;saveDirty=false;setAcctState('saving');
   try{await db.collection('saves').doc(acctHash).set(exportSave());setAcctState('saved')}catch(e){saveDirty=true;setAcctState('local')}}
@@ -1524,12 +1542,12 @@ async function syncAccount(){if(acctSynced||acctSyncing||!db)return;acctSyncing=
     acctSynced=true;if(!r.exists||(+r.data.u||0)<localStamp()||saveDirty)pushSave(true);else setAcctState('saved');
     if(netMode==='relay'&&scoreId!==PID){const d=db.collection('scores').doc(PID);if(d.delete)d.delete().catch(()=>{})}/* drop the old per-device leaderboard entry */
     maybeSendScore(true)}finally{acctSyncing=false}}
-async function loadAccount(code){code=String(code||'').replace(/\D/g,'');pendingLoad=null;$('acctYes').hidden=true;
+async function loadAccount(code){code=String(code||'').replace(/\D/g,'');pendingLoad=null;pendingFresh='';$('acctYes').hidden=true;$('acctNo').hidden=true;
   if(code.length!==6)return acctMsg('Type the 6 digits of the code.');if(code===acct)return acctMsg('That is already your account.');
   if(!db)return acctMsg('Accounts need the online beach, which this window cannot reach.');acctMsg('Looking for that account…');
   const r=await cloudGet(await hashCode(code));if(r.unavailable)return acctMsg('Cannot reach the cloud right now. Try again in a moment.');if(!r.exists)return acctMsg('No account found with that code.');
   const d=r.data,b=d.pk&&typeof d.pk.b==='number'?d.pk.b|0:0,ban=d.shop&&typeof d.shop.b==='number'?d.shop.b|0:0;pendingLoad={code,data:d};
-  acctMsg(`Found ${cleanName(d.name)||'an account'}: best platform ${b}, ${ban} bananas. Loading it replaces the progress on this device (your current code keeps it in the cloud).`);$('acctYes').hidden=false}
+  acctMsg(`Found ${cleanName(d.name)||'an account'}: best platform ${b}, ${ban} bananas. Loading it replaces the progress on this device (your current code keeps it in the cloud).`);const y=$('acctYes');y.textContent='Load this account';y.hidden=false;$('acctNo').hidden=false}
 function acctMsg(t){$('acctMsg').textContent=t}
 function setAcctState(st){acctState=st;renderAcct()}
 function renderAcct(){const el=$('acctCode');if(!el)return;el.textContent=acct?(acctShown?acct.slice(0,3)+' '+acct.slice(3):'••• •••'):'……';$('acctShow').textContent=acctShown?'Hide':'Show';
@@ -1538,7 +1556,11 @@ $('acctShow').addEventListener('click',e=>{e.stopPropagation();acctShown=!acctSh
 $('acctCopy').addEventListener('click',e=>{e.stopPropagation();if(!acct)return;const done2=()=>acctMsg('Code copied.');try{navigator.clipboard.writeText(acct).then(done2,()=>{acctShown=true;renderAcct();acctMsg('Copy it from above: '+acct)})}catch(er){acctShown=true;renderAcct()}});
 $('acctLoad').addEventListener('click',e=>{e.stopPropagation();loadAccount($('acctIn').value)});
 $('acctIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();loadAccount($('acctIn').value)}});
-$('acctYes').addEventListener('click',async e=>{e.stopPropagation();if(reloadAsk){location.replace(location.href.split('#')[0]);return}if(!pendingLoad)return;const pl=pendingLoad;pendingLoad=null;$('acctYes').hidden=true;acctMsg('Loading…');
+$('acctNew').addEventListener('click',e=>{e.stopPropagation();askFresh('new')});
+$('acctOut').addEventListener('click',e=>{e.stopPropagation();askFresh('out')});
+$('acctNo').addEventListener('click',e=>{e.stopPropagation();pendingLoad=null;pendingFresh='';$('acctYes').hidden=true;$('acctNo').hidden=true;acctMsg('')});
+$('acctYes').addEventListener('click',async e=>{e.stopPropagation();if(reloadAsk){location.replace(location.href.split('#')[0]);return}
+  if(pendingFresh){const k=pendingFresh;pendingFresh='';doFresh(k);return}if(!pendingLoad)return;const pl=pendingLoad;pendingLoad=null;$('acctYes').hidden=true;acctMsg('Loading…');
   /* keep this device's own progress under its old code first, but never wait on the network for more than a moment */
   try{await Promise.race([pushSave(false),new Promise(r=>setTimeout(r,2500))])}catch(er){}
   if(!applySave(pl.data,pl.code))acctMsg('This browser would not let the game store the account, so it could not be loaded. If you opened the game from inside another app, open it in Chrome instead (menu ⋮ → Open in Chrome) and try again. Private/incognito tabs can also block it.')});
