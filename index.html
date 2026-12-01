@@ -833,7 +833,7 @@ const SHOP=[
 const MOVECHIP={dj:['Space×2','Double jump'],triple:['Space×3','Triple jump'],punch:['F','Punch'],kick:['G','Kick'],dash:['Q','Dash'],pound:['X','Pound'],fling:['R','Fling'],cannon:['C','Cannon'],glide:['Hold Space','Glide'],spring:['✓','Spring'],turbo:['✓','Waxed'],magnet:['✓','Magnet']};
 const own={};let bananas=0,banTotal=0;
 try{const sv=JSON.parse(localStorage.getItem('coco-shop')||'{}');bananas=Math.max(0,sv.b|0);banTotal=Math.max(0,sv.t|0);if(Array.isArray(sv.o))for(const id of sv.o)if(SHOP.some(s=>s.id===id))own[id]=1}catch(e){}
-const saveShop=()=>{try{localStorage.setItem('coco-shop',JSON.stringify({b:bananas,t:banTotal,o:Object.keys(own)}))}catch(e){}markSaveDirty()};
+const saveShop=()=>{if(!leaving)try{localStorage.setItem('coco-shop',JSON.stringify({b:bananas,t:banTotal,o:Object.keys(own)}))}catch(e){}markSaveDirty()};
 try{const sv=JSON.parse(localStorage.getItem('coco-shop')||'{}');if(Array.isArray(sv.o)&&sv.o.includes('bazooka')){bananas+=35;saveShop()}}catch(e){}/* the bazooka is gone: refund it */
 let shopOpen=false,shopSel=0,onStall=false,dashT=0,dashSpd=0,boostT=0,airJ=0,airDash=false,spaceAir=false,gliding=false,pounding=false,kickSpin=0,shakeT=0;
 let puffP,banP,parasol,BGEO,BUNCHGEO,shopKeeper=null,stallFlag=null;
@@ -851,7 +851,7 @@ const TOOLINFO={punch:['Boxing glove','Punches whoever is in front of you','Punc
 let equipped=null,toolsOn=false,toolSel=0,toolAcc=0;try{const q=localStorage.getItem('coco-tool');if(TOOLS.includes(q))equipped=q}catch(er){}
 const hasTools=()=>TOOLS.some(id=>own[id]);
 function fixEquip(){if(!equipped||!own[equipped])equipped=TOOLS.find(id=>own[id])||null}
-function equip(id){if(!own[id])return;equipped=id;try{localStorage.setItem('coco-tool',id)}catch(er){}renderMoves();markSaveDirty()}
+function equip(id){if(!own[id])return;equipped=id;if(!leaving)try{localStorage.setItem('coco-tool',id)}catch(er){}renderMoves();markSaveDirty()}
 function renderMoves(){fixEquip();const el=$('moves');el.innerHTML='';
   const chip=(k,n,cls,cdId)=>{const sp=document.createElement('span'),kb=document.createElement('kbd');kb.textContent=k;sp.append(kb,n);if(cls)sp.className=cls;if(cdId){sp.dataset.cd=cdId;sp.dataset.label=n}el.appendChild(sp)};
   if(equipped)chip('E',TOOLINFO[equipped][0],'eq',equipped);if(hasTools())chip('F','Tools');
@@ -1210,7 +1210,7 @@ const vel=new T.Vector3(),keys={};let th=.6,ph=1.32,rad=1.4,tth=th,tph=ph,trad=r
 let state='loading',growth=0,age=0,gen=1,shellN=0,progLoaded=false,jumps=0,dist=0,sandDist=0,grounded=true,inWater=false,shaded=false,indoor=null,surf='sand',standTag='',growT=0,newPalm=null;
 const flags={},visited={};const camTarget=new T.Vector3();
 /* progress that is not already kept elsewhere (bananas, moves and the climb save themselves) */
-function saveProg(){if(!progLoaded)return;try{localStorage.setItem('coco-prog',JSON.stringify({d:Object.keys(done),g:gen,s:shellN,j:jumps}))}catch(e){}markSaveDirty()}
+function saveProg(){if(!progLoaded||leaving)return;try{localStorage.setItem('coco-prog',JSON.stringify({d:Object.keys(done),g:gen,s:shellN,j:jumps}))}catch(e){}markSaveDirty()}
 try{const sv=JSON.parse(localStorage.getItem('coco-prog')||'{}');if(Array.isArray(sv.d))for(const id of sv.d)if(GOALS.some(q=>q[0]===id))markDone(id);gen=Math.max(1,sv.g|0||1);shellN=Math.max(0,sv.s|0);jumps=Math.max(0,sv.j|0)}catch(e){}progLoaded=true;
 function jump(){if(state!=='coco'||shopOpen||aiming)return;
   if(!grounded){spaceAir=true;if(pounding||inWater)return;const mj=own.triple?2:own.dj?1:0;if(airJ>=mj)return;
@@ -1489,8 +1489,8 @@ async function initRoom(){
    Progress lives in this browser and is copied to the cloud under a hash of the code (the leaderboard's backend:
    Claude's database inside Claude, the public relay elsewhere). Enter the code on another device to carry on there.
    Six digits keep it easy to type, not secret-proof: anyone who has (or guesses) a code can load it. */
-var saveDirty=false,bootDone=false;
-let acct=null,acctHash=null,acctFresh=false,acctSynced=false,acctSyncing=false,acctShown=false,acctState='',pendingLoad=null,codeP=null;
+var saveDirty=false,bootDone=false,leaving=false;
+let reloadAsk=false,acct=null,acctHash=null,acctFresh=false,acctSynced=false,acctSyncing=false,acctShown=false,acctState='',pendingLoad=null,codeP=null;
 function markSaveDirty(){if(!bootDone)return;saveDirty=true;try{localStorage.setItem('coco-saved-u',String(Date.now()))}catch(e){}}
 const localStamp=()=>{try{return +localStorage.getItem('coco-saved-u')||0}catch(e){return 0}};
 async function hashCode(c){const txt='coconut-sim/v1/'+c;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));return 'a'+[...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -1504,8 +1504,12 @@ function applySave(d,code){try{const S=(k,v)=>localStorage.setItem(k,typeof v===
     if(d.pk&&typeof d.pk==='object')S('coco-pk',{a:n(d.pk.a)|0,b:clamp(n(d.pk.b)|0,0,PKN),t:Math.max(0,n(d.pk.t)),cp:n(d.pk.cp)|0,ct:Math.max(0,n(d.pk.ct))});
     S('coco-gold',d.gold===1?'1':'0');
     if(d.prog&&typeof d.prog==='object')S('coco-prog',{d:list(d.prog.d),g:Math.max(1,n(d.prog.g)|0),s:Math.max(0,n(d.prog.s)|0),j:Math.max(0,n(d.prog.j)|0)});
-    S('coco-name',cleanName(d.name));S('coco-saved-u',String(n(d.u)||Date.now()));if(code)S('coco-acct',code)}catch(e){return false}
-  bootDone=false;location.reload();return true}
+    S('coco-name',cleanName(d.name));S('coco-saved-u',String(n(d.u)||Date.now()));if(code)S('coco-acct',code);
+    if(code&&localStorage.getItem('coco-acct')!==code)return false}catch(e){return false}
+  bootDone=false;leaving=true;paused=true;try{renderer.setAnimationLoop(null)}catch(e){}
+  try{location.reload()}catch(e){}
+  /* if the browser has not restarted the page after a few seconds, say so and offer a button instead of hanging on "Loading…" */
+  setTimeout(()=>{reloadAsk=true;acctMsg('Account loaded. Tap Reload to start playing with it.');const y=$('acctYes');y.textContent='Reload';y.hidden=false},4000);return true}
 async function cloudGet(h){if(!db)return{unavailable:true};try{const sn=await db.collection('saves').doc(h).get();return sn&&sn.exists?{exists:true,data:sn.data()||{}}:{exists:false,unavailable:!!(sn&&sn.unavailable)}}catch(e){return{unavailable:true}}}
 async function pushSave(force){if(!acctSynced||!db||(!saveDirty&&!force))return;saveDirty=false;setAcctState('saving');
   try{await db.collection('saves').doc(acctHash).set(exportSave());setAcctState('saved')}catch(e){saveDirty=true;setAcctState('local')}}
@@ -1534,7 +1538,10 @@ $('acctShow').addEventListener('click',e=>{e.stopPropagation();acctShown=!acctSh
 $('acctCopy').addEventListener('click',e=>{e.stopPropagation();if(!acct)return;const done2=()=>acctMsg('Code copied.');try{navigator.clipboard.writeText(acct).then(done2,()=>{acctShown=true;renderAcct();acctMsg('Copy it from above: '+acct)})}catch(er){acctShown=true;renderAcct()}});
 $('acctLoad').addEventListener('click',e=>{e.stopPropagation();loadAccount($('acctIn').value)});
 $('acctIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();loadAccount($('acctIn').value)}});
-$('acctYes').addEventListener('click',async e=>{e.stopPropagation();if(!pendingLoad)return;const pl=pendingLoad;pendingLoad=null;$('acctYes').hidden=true;acctMsg('Loading…');await pushSave(false);applySave(pl.data,pl.code)});
+$('acctYes').addEventListener('click',async e=>{e.stopPropagation();if(reloadAsk){location.replace(location.href.split('#')[0]);return}if(!pendingLoad)return;const pl=pendingLoad;pendingLoad=null;$('acctYes').hidden=true;acctMsg('Loading…');
+  /* keep this device's own progress under its old code first, but never wait on the network for more than a moment */
+  try{await Promise.race([pushSave(false),new Promise(r=>setTimeout(r,2500))])}catch(er){}
+  if(!applySave(pl.data,pl.code))acctMsg('This browser would not let the game store the account, so it could not be loaded. If you opened the game from inside another app, open it in Chrome instead (menu ⋮ → Open in Chrome) and try again. Private/incognito tabs can also block it.')});
 
 /* =================== leaderboard: best sky-climb platform, then fastest time to the top =================== */
 const scores=new Map();let scoresLoaded=false,scoreSent='';
@@ -1583,7 +1590,7 @@ const nextZone=st=>st<=HZ_START?((CPS.find(c=>c>st)||PKN)>HZ_START?HZONES[0]:nul
 const zoneLine=zn=>zn.types.length===1?HZLINE[zn.types[0]]:zn.n===HZONES.length-1||zn.n===14?`The final stretch: ${hzLabel(zn).toLowerCase()}. Everything at once.`:`Mixed stretch: ${hzLabel(zn).toLowerCase()}.`;
 const pk={cp:0,savedCp:0,savedT:0,falls:0,cpFlags:[],active:false,done:false,t:0,max:0,stand:-1,lastStand:-1,near:0,sect:-1,respawn:0,attempts:0,best:0,bestTime:0,alt:0};
 try{const sv=JSON.parse(localStorage.getItem('coco-pk')||'{}');pk.attempts=sv.a|0;pk.best=sv.b|0;pk.bestTime=+sv.t||0;pk.savedCp=CPSET.has(sv.cp)?sv.cp:0;pk.savedT=+sv.ct||0}catch(e){}
-const pkSave=()=>{try{localStorage.setItem('coco-pk',JSON.stringify({a:pk.attempts,b:pk.best,t:pk.bestTime,cp:pk.savedCp,ct:pk.savedT}))}catch(e){}markSaveDirty()};
+const pkSave=()=>{if(!leaving)try{localStorage.setItem('coco-pk',JSON.stringify({a:pk.attempts,b:pk.best,t:pk.bestTime,cp:pk.savedCp,ct:pk.savedT}))}catch(e){}markSaveDirty()};
 function genParkour(){const rnd=mulberry(20261127),A0=195*Math.PI/180;let a=A0,x=6,z=-12,y=baseH(6,-12)+.32,prevHalf=1.2;
   PK.push({kind:'deck',type:'cyl',cx:x,cz:z,r:1.2,vr:1.2,y1:y,y0:y-.5,move:null,idx:0,bx:x,bz:z,by:y,dx:0,dy:0,dz:0});
   for(let i=1;i<=PKN;i++){if(i>HZ_START){({a,x,z,y,prevHalf}=genHzPlatform(i,a,x,z,y,prevHalf,A0));continue}
@@ -1928,7 +1935,7 @@ function respawnStart(){respawnAt(pk.active?pk.cp:0)}
 function pkFinish(){pk.active=false;pk.done=true;pk.best=PKN;pk.savedCp=0;pk.savedT=0;if(!pk.bestTime||pk.t<pk.bestTime)pk.bestTime=pk.t;pkSave();complete('sky');complete('space');setGold(true);
   toast('You reached the stars!',`2000 platforms in ${fmtT(pk.t)} with ${pk.falls} falls`);say('You stand on the moon. You are now a golden coconut. Forever.')}
 let isGold=false;try{isGold=localStorage.getItem('coco-gold')==='1'}catch(e){}
-function setGold(on){isGold=on;body.children[0].material=on?M.gold:M.husk;fuzz.visible=!on;try{localStorage.setItem('coco-gold',on?'1':'0')}catch(e){}markSaveDirty()}
+function setGold(on){isGold=on;body.children[0].material=on?M.gold:M.husk;fuzz.visible=!on;if(!leaving)try{localStorage.setItem('coco-gold',on?'1':'0')}catch(e){}markSaveDirty()}
 /* sky climb from the menu: back to this run's checkpoint, continue from the saved one, or quit to the start (the saved checkpoint stays) */
 $('pkBack').addEventListener('click',e=>{e.stopPropagation();if(state!=='coco'||!pk.active||!pk.cp)return;respawnAt(pk.cp);say(`Back at checkpoint ${pk.cp}.`);closeMenu(e.detail>0)});
 $('pkCont').addEventListener('click',e=>{e.stopPropagation();if(state!=='coco'||!pk.savedCp)return;
