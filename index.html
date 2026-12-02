@@ -1603,7 +1603,7 @@ const HZ_START=365,HZONES=[],hzRnd=mulberry(36536);
   const ends=CPS.filter(c=>c>HZ_START).concat([PKN]);let a=HZ_START+1;ends.forEach((b,n)=>{const types=plan[Math.min(n,plan.length-1)];HZONES.push({a,b,n,types,lowg:types.includes('lowgrav'),bag:[],seen:0});a=b+1})}
 const zoneOf=i=>HZONES.find(zn=>i>=zn.a&&i<zn.b)||null;
 const HZNAME={orbit:'Orbiting asteroids',laser:'Laser beams',lowgrav:'Low gravity',pad:'Jump pads',saw:'Sawblades',grinder:'Grinders',hammer:'Hammers',crumble:'Crumbling rocks',piston:'Pistons',flame:'Flame jets',blink:'Blinking tiles',mace:'Spiked maces',conveyor:'Conveyor belts',bumper:'Bumpers',sweep:'Spinning bars'};
-const HZLINE={orbit:'The asteroids orbit. Jump when the next one swings close.',laser:'Laser beams sweep the platforms. Jump over them. They do not forgive.',lowgrav:'Low gravity. Every jump floats. The gaps are much wider.',pad:'Jump pads. Roll onto the yellow pad and it throws you to the next platform.',saw:'Sawblades slide across the bridges. Touch one and it is back to the checkpoint.',grinder:'Grinders roll up and down the bridges. Jump over them. Do not touch.',
+const HZLINE={orbit:'The asteroids orbit. Jump when the next one swings close.',laser:'Laser beams sweep the platforms. Jump over them, or hop onto the pillar in the middle: the beam passes under you.',lowgrav:'Low gravity. Every jump floats. The gaps are much wider.',pad:'Jump pads. Roll onto the yellow pad and it throws you to the next platform.',saw:'Sawblades slide across the bridges. Touch one and it is back to the checkpoint.',grinder:'Grinders roll up and down the bridges. Jump over them. Do not touch.',
   hammer:'A lot of hammers. Go when they swing away.',crumble:'These rocks crumble a moment after you land. Keep moving.',piston:'Pistons punch across the bridges. Wait for them to pull back.',flame:'Flame jets. They sputter just before they fire.',
   blink:'Blue and pink tiles take turns to exist. Hop while yours is there.',mace:'Spiked maces swing over the path. One touch ends the attempt.',conveyor:'Conveyor belts. Some push you back, some push you sideways.',bumper:'Bumpers bounce you away. Mind the edge.',sweep:'Spinning bars. Jump over them.'};
 const hzLabel=zn=>zn.types.map(q=>HZNAME[q]).join(' · ');
@@ -1801,6 +1801,8 @@ function obstacleHit(vx,vz,nx,ny,nz,pen,o,kind){const p=coco.position;p.x+=nx*pe
   vel.set(vx,kind==='hammer'?2.6:2.3,vz);grounded=false;boostT=.7;flingFly=null;dashT=0;o.cd=.6;shakeT=Math.max(shakeT,.25);spray(puffP,p.x,p.y,p.z,22,.8,.8,vx*.2,vz*.2);
   quip(pick(kind==='hammer'?['Whack. The hammer was right on time. You were not.','A hammer swatted you like a fly. A round fly.','Bonk. Timing is everything, apparently.']:['The spinning bar sweeps you off your feet. You have no feet.','Swept. Like sand off a doorstep.','Jump over the bar next time. It will not jump over you.']))}
 /* =================== hazards past platform 365 (all on the shared clock, so every player sees the same rhythm) =================== */
+/* LZ: laser hazards by platform, for the solid pillar in the middle (LP_R wide, LP_H tall: its top is above the beam, so it is a safe spot) */
+const LZ={},LP_R=.2,LP_H=.22;
 const HZ=[],BLINK_P=3.2,blinkOn=[true,true];let sparkP,huskP;
 /* taller than any jump can clear: spring husk + triple jump tops out near 3.2 m (2.4x that in low gravity) */
 const TALL=k=>k.lowg?7.9:3.4;
@@ -1810,7 +1812,7 @@ function genHazards(){const rnd=mulberry(5151);
       pts.forEach((lx,j)=>OBS.push({type:h,i,k,cx:k.cx+k.ux*lx,cz:k.cz+k.uz*lx,fx:k.ux,fz:k.uz,sx:-k.uz,sz:k.ux,L:h==='mace'?1.6:1.75,A:1+rnd()*.2,w,ph:ph0+j*Math.PI*.8,cd:0}))}
     else if(h==='sweep')OBS.push({type:'sweep',i,k,cx:k.cx,cz:k.cz,len:k.r+.3,w:(rnd()<.5?-1:1)*(1.8+rnd()*1.1+e*.6),ph:rnd()*6.28,cd:0});
     else if(h==='pad')HZ.push({type:'pad',i,k,cd:0,sq:0});
-    else if(h==='laser')HZ.push({type:'laser',i,k,len:k.r+.28,w:(rnd()<.5?-1:1)*(.9+rnd()*.5+(e-1)*1.2),ph:rnd()*6.28,two:zn&&zn.n>=21&&rnd()<.3});
+    else if(h==='laser'){const o={type:'laser',i,k,len:k.r+.28,w:(rnd()<.5?-1:1)*(.9+rnd()*.5+(e-1)*1.2),ph:rnd()*6.28,two:zn&&zn.n>=21&&rnd()<.3};HZ.push(o);LZ[i]=o}
     else if(h==='saw'){const n=k.hx>1.35&&rnd()<.35+e*.5?2:1;for(let j=0;j<n;j++){const o={type:'saw',i,k,lx:n===1?(rnd()-.5)*.5:(j?1:-1)*k.hx*.42,A:k.hz+.28,w:2*Math.PI/(1.8+rnd()*.8-e*.4),ph:rnd()*6.28};
       /* some saws are giants that rise out of the bridge, too tall to jump over even with spring husk and triple jump */
       if(rnd()<(e<.2?.3:.42)){o.big=true;o.r=TALL(k);o.P=2.3+rnd()*.8-Math.min(e,1)*.3}HZ.push(o)}}
@@ -1847,9 +1849,9 @@ function buildHazards(){
   for(const o of HZ){const k=o.k;if(o.type==='blink'||o.type==='crumble')continue;const g=new T.Group();g.position.set(k.cx,k.y1,k.cz);if(o.type!=='bumper')g.rotation.y=k.ang-Math.PI/2;
     if(o.type==='pad'){const disc=new T.Mesh(new T.CylinderGeometry(.36,.38,.05,28),[dark,padTop,dark]);disc.position.y=-.026;disc.castShadow=true;g.add(disc);o.disc=disc;
       for(let j=0;j<3;j++){const sp=new T.Mesh(new T.TorusGeometry(.2,.018,6,20),steel);sp.rotation.x=Math.PI/2;sp.position.y=-.07-j*.045;g.add(sp)}}
-    else if(o.type==='laser'){const post=new T.Mesh(new T.CylinderGeometry(.05,.07,.2,14),dark);post.position.y=.1;g.add(post);const spin=new T.Group();spin.position.y=.14;g.add(spin);
+    else if(o.type==='laser'){const post=new T.Mesh(new T.CylinderGeometry(LP_R,LP_R+.03,LP_H,28),dark);post.position.y=LP_H/2;post.castShadow=true;post.receiveShadow=true;g.add(post);const spin=new T.Group();spin.position.y=.14;g.add(spin);
       for(const rot of o.two?[0,Math.PI/2]:[0]){const b=new T.Mesh(beamG,beamM);b.scale.x=o.len*2;b.rotation.y=rot;spin.add(b);const gl=new T.Mesh(glowG,glowM);gl.scale.x=o.len*2;gl.rotation.y=rot;spin.add(gl)}
-      const cap=new T.Mesh(new T.SphereGeometry(.05,12,8),beamM);cap.position.y=.14;g.add(cap);g.rotation.y=0;o.spin=spin}
+      const rim=new T.Mesh(new T.TorusGeometry(LP_R-.01,.012,6,40),beamM);rim.rotation.x=Math.PI/2;rim.position.y=LP_H+.002;g.add(rim);g.rotation.y=0;o.spin=spin}
     else if(o.type==='saw'&&o.big){const sc=o.r/.22,slot=new T.Mesh(new T.BoxGeometry(.07,.008,k.hz*2-.03),dark);slot.position.set(o.lx,.002,0);g.add(slot);
       const wm=new T.MeshBasicMaterial({color:0xff2a2a,toneMapped:false}),warn=new T.Mesh(new T.BoxGeometry(.075,.01,k.hz*2-.06),wm);warn.position.set(o.lx,.005,0);warn.visible=false;g.add(warn);
       const bl=new T.Group();bl.position.set(o.lx,-o.r-.12,0);g.add(bl);const spin=new T.Group();bl.add(spin);const m=new T.Mesh(bladeG,blade);m.scale.setScalar(sc);m.scale.x=Math.min(sc,4);m.castShadow=true;spin.add(m);
@@ -1931,6 +1933,11 @@ function pkCollide(p){let sup=false;pk.stand=-1;const a=Math.max(0,pk.near-30),b
     const qy=clamp(p.y,k.y0,k.y1);let nx=p.x-qx,ny=p.y-qy,nz=p.z-qz,d=Math.hypot(nx,ny,nz);if(d>=R)continue;
     if(d<1e-5){nx=0;ny=1;nz=0;p.y=k.y1+R}else{nx/=d;ny/=d;nz/=d;const pen=R-d;p.x+=nx*pen;p.y+=ny*pen;p.z+=nz*pen}
     const vn=vel.x*nx+vel.y*ny+vel.z*nz;if(vn<0){const e=cannon?1+BOUNCE:1;vel.x-=nx*vn*e;vel.y-=ny*vn*e;vel.z-=nz*vn*e;if(cannon&&vn<-1.5)cannonHit(-vn)}if(ny>.6){sup=true;pk.stand=i}}
+  for(let i=a;i<=b;i++){const o=LZ[i];if(!o)continue;const k=o.k,top=k.y1+LP_H;if(k.off||p.y>top+R+.05||p.y<k.y1-R)continue;
+    const dx=p.x-k.cx,dz=p.z-k.cz,d0=Math.hypot(dx,dz);if(d0>LP_R+R)continue;const qx=d0>LP_R?k.cx+dx/d0*LP_R:p.x,qz=d0>LP_R?k.cz+dz/d0*LP_R:p.z,qy=clamp(p.y,k.y1,top);
+    let nx=p.x-qx,ny=p.y-qy,nz=p.z-qz,d=Math.hypot(nx,ny,nz);if(d>=R)continue;
+    if(d<1e-5){nx=0;ny=1;nz=0;p.y=top+R}else{nx/=d;ny/=d;nz/=d;const pen=R-d;p.x+=nx*pen;p.y+=ny*pen;p.z+=nz*pen}
+    const vn=vel.x*nx+vel.y*ny+vel.z*nz;if(vn<0){vel.x-=nx*vn;vel.y-=ny*vn;vel.z-=nz*vn}if(ny>.6){sup=true;pk.stand=i}}
   return sup}
 const fmtT=s=>s>=3600?`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`:`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 const altLines=[[25,'You are 25 m up. The crabs look like crumbs.'],[60,'60 m. The houses look like sugar cubes.'],[120,'120 m. A seagull passes below you. Below you.'],[200,'200 m. The sea is a sheet of hammered silver.'],[280,'280 m. You are in the clouds. They are damp and polite.'],[310,'310 m. Almost at the sky.'],[380,'380 m. The sky is going dark. Stars are coming out in the daytime.'],[460,'460 m. Space. The beach is a rumour now.'],[560,'560 m. The moon looks closer. It is.'],[650,'650 m. Almost at the stars.']];
