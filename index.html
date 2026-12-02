@@ -1644,7 +1644,7 @@ function genHzPlatform(i,a,x,z,y,prevHalf,A0){const rnd=hzRnd,s=sectOf(i),d=Math
     case 'saw':case 'grinder':case 'piston':case 'flame':case 'conveyor':bridge=true;L=h==='grinder'?3.1+rnd()*.6:h==='conveyor'?2.4+rnd()*1.2:2.3+rnd()*1.1;W=h==='conveyor'?.54:.64;break;
     case 'hammer':case 'mace':if(rnd()<.4){bridge=true;L=2.7+rnd()*.5;W=.64}else{kind=space?'asteroid':s>=5?'cloud':'rock';r=s>=5&&!space?.74+rnd()*.12:.6+rnd()*.12}break;
     case 'orbit':kind='asteroid';r=.5+rnd()*.18;move={amp:.55+rnd()*.4,w:2*Math.PI/(5+rnd()*3),ph:rnd()*6.28,circ:true};break;
-    case 'laser':kind='crystal';r=.64+rnd()*.14;break;
+    case 'laser':kind='crystal';r=(.64+rnd()*.14)*1.25;break;/* 25% roomier than the first version, for space around the pillar */
     case 'crumble':kind='crumble';r=.42+rnd()*.14;break;
     case 'blink':kind='tile';r=.42+rnd()*.14;break;
     case 'bumper':kind='arena';r=1.05+rnd()*.3;break;
