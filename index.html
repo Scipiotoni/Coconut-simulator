@@ -1810,7 +1810,7 @@ function genHazards(){const rnd=mulberry(5151);
       pts.forEach((lx,j)=>OBS.push({type:h,i,k,cx:k.cx+k.ux*lx,cz:k.cz+k.uz*lx,fx:k.ux,fz:k.uz,sx:-k.uz,sz:k.ux,L:h==='mace'?1.6:1.75,A:1+rnd()*.2,w,ph:ph0+j*Math.PI*.8,cd:0}))}
     else if(h==='sweep')OBS.push({type:'sweep',i,k,cx:k.cx,cz:k.cz,len:k.r+.3,w:(rnd()<.5?-1:1)*(1.8+rnd()*1.1+e*.6),ph:rnd()*6.28,cd:0});
     else if(h==='pad')HZ.push({type:'pad',i,k,cd:0,sq:0});
-    else if(h==='laser')HZ.push({type:'laser',i,k,len:k.r+.28,w:(rnd()<.5?-1:1)*(1.3+rnd()*.7+(e-1)*2),ph:rnd()*6.28,two:zn&&zn.n>=21&&rnd()<.5});
+    else if(h==='laser')HZ.push({type:'laser',i,k,len:k.r+.28,w:(rnd()<.5?-1:1)*(.9+rnd()*.5+(e-1)*1.2),ph:rnd()*6.28,two:zn&&zn.n>=21&&rnd()<.3});
     else if(h==='saw'){const n=k.hx>1.35&&rnd()<.35+e*.5?2:1;for(let j=0;j<n;j++){const o={type:'saw',i,k,lx:n===1?(rnd()-.5)*.5:(j?1:-1)*k.hx*.42,A:k.hz+.28,w:2*Math.PI/(1.8+rnd()*.8-e*.4),ph:rnd()*6.28};
       /* some saws are giants that rise out of the bridge, too tall to jump over even with spring husk and triple jump */
       if(rnd()<(e<.2?.3:.42)){o.big=true;o.r=TALL(k);o.P=2.3+rnd()*.8-Math.min(e,1)*.3}HZ.push(o)}}
@@ -1917,7 +1917,7 @@ function updateHazards(dt){if(!HZ.length)return;const t=(Date.now()/1000)%100000
         else if(warn)o.fire.scale.set(.45,.1+.06*Math.abs(Math.sin(t*31+o.lx*7)),.45);
         if(fire&&near&&Math.hypot(lx-o.lx,lz-o.lz)<.13+R*.75&&ly>-.05&&ly<1.4)pkDie(pick(['Toasted. Coconuts are better toasted, but not like this.','The flame jet fired. You were standing on it.','Roasted coconut. Back you go.']));break}
       case 'laser':{const an=o.w*t+o.ph;o.spin.rotation.y=-an;
-        if(near&&Math.abs(ly-.14)<R+.015){for(const add of o.two?[0,Math.PI/2]:[0]){const ca=Math.cos(an+add),sa=Math.sin(an+add),u=clamp(dx*ca+dz*sa,-o.len,o.len);if(Math.hypot(dx-ca*u,dz-sa*u)<R+.02){pkDie(pick(['The laser got you. Very precise.','Zapped. The beam did not even slow down.','Lasers: jump over them, not through them.']));break}}}
+        if(near&&Math.abs(ly-.14)<R-.01){for(const add of o.two?[0,Math.PI/2]:[0]){const ca=Math.cos(an+add),sa=Math.sin(an+add),u=clamp(dx*ca+dz*sa,-o.len,o.len);if(Math.hypot(dx-ca*u,dz-sa*u)<R-.01){pkDie(pick(['The laser got you. Very precise.','Zapped. The beam did not even slow down.','Lasers: jump over them, not through them.']));break}}}
         if(close&&Math.random()<dt*6){const ca=Math.cos(an),sa=Math.sin(an),u=(Math.random()*2-1)*o.len;spray(sparkP,k.cx+ca*u,k.y1+.14,k.cz+sa*u,1,.2,.3,0,0)}break}
       case 'belt':{const off=t*o.s/.32;if(o.across)o.tex.offset.y=off%1;else o.tex.offset.x=-off%1;break}
       case 'bumper':{const rot=o.ow*t;for(const b of o.list){b.cd-=dt;b.fl=Math.max(0,b.fl-dt*4);const an=b.an+rot,bx=Math.sin(an)*b.dd,bz=Math.cos(an)*b.dd;b.m.position.set(bx,0,bz);b.m.scale.set(1+b.fl*.3,1-b.fl*.15,1+b.fl*.3);
