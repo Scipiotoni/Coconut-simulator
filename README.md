@@ -28,4 +28,5 @@ Inside Claude (the artifact version) the game uses Claude's own live room and da
 
 - **Leaderboard** (Esc → Leaderboard): everyone ranked by the highest sky-climb platform they reached, then by the fastest time to the top. Scores are kept on the broker, so they stay when players leave.
 - **Your name**: Esc → Settings → Your name. It shows above your coconut and on the leaderboard.
+- **Teleport**: once you reach platform 2000, Esc → Sky climb lets you teleport to any checkpoint. Teleport runs never change your saved checkpoint or your leaderboard time. Reaching the top also frees the mouse; click the beach to look around again.
 - **Progress** is saved in your browser: bananas, bought tools, life goals, generation, sky-climb checkpoint and best, golden coconut, and settings. It stays as long as you use the same browser and don't clear the site's data.

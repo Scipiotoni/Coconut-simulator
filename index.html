@@ -120,6 +120,9 @@ kbd{font:600 11px Inter,sans-serif;background:#fff;color:#14202e;border-radius:5
 #acctMsg:empty{display:none}
 /* name field and leaderboard in the pause menu */
 .txt{font:500 14px Inter,sans-serif;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:0 12px;min-height:36px;width:100%}
+.tp{display:flex;gap:8px;margin-top:10px}.tp[hidden]{display:none}.tp .txt{flex:1;min-width:0}
+select.txt{cursor:pointer;color-scheme:dark}select.txt option{background:#14202e;color:#fff}
+.tp button{font:600 13px Inter,sans-serif;color:#14202e;background:#ffe066;border:0;border-radius:999px;padding:0 14px;min-height:36px;cursor:pointer}
 .txt:focus{outline:2px solid #ffe066;outline-offset:1px}.txt::placeholder{color:rgba(255,255,255,.45)}
 .board{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:13px;font-variant-numeric:tabular-nums}
 .board li{display:grid;grid-template-columns:1.8em 1fr auto;gap:8px;align-items:center;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.05)}
@@ -242,7 +245,8 @@ kbd{font:600 11px Inter,sans-serif;background:#fff;color:#14202e;border-radius:5
         <div class="mrow"><label for="sens">Mouse sensitivity</label><div class="rng"><input type="range" id="sens" min="0.3" max="3" step="0.05" value="1"><output id="sensV" for="sens">1.0×</output></div></div>
         <div class="mrow"><span>Mouse up/down</span><div class="row"><button id="invBtn" aria-pressed="false">Normal</button></div></div>
       </section>
-      <section class="msec"><h3>Sky climb</h3><p class="msmall" id="mSkyInfo"></p><div class="row"><button id="pkBack" hidden>Back to checkpoint</button><button id="pkCont" hidden>Continue</button><button id="pkGo">Go to the start</button></div></section>
+      <section class="msec"><h3>Sky climb</h3><p class="msmall" id="mSkyInfo"></p><div class="row"><button id="pkBack" hidden>Back to checkpoint</button><button id="pkCont" hidden>Continue</button><button id="pkGo">Go to the start</button></div>
+        <div class="tp" id="tpRow" hidden><select id="tpSel" class="txt" aria-label="Checkpoint to teleport to"></select><button id="tpGo">Teleport</button></div></section>
     </div>
     <div>
       <section class="msec"><h3>Leaderboard <span id="boardNote"></span></h3><ol class="board" id="board" aria-label="Best sky climbers"></ol></section>
@@ -1276,7 +1280,11 @@ function renderKeys(){const dl=$('keysList');dl.innerHTML='';
 function syncMenu(){$('goalsN').textContent=`${GOALS.filter(g=>done[g[0]]).length} of ${GOALS.length}`;
   const ac=pk.active&&pk.cp>0,cs=pk.savedCp>(pk.active?pk.cp:0);$('pkBack').hidden=!ac;$('pkBack').textContent=`Back to checkpoint ${pk.cp}`;$('pkCont').hidden=!cs;$('pkCont').textContent=`Continue from checkpoint ${pk.savedCp}`;
   $('pkGo').textContent=pk.active?'Quit the climb':'Go to the start';
-  $('mSkyInfo').textContent=pk.done?`Summit reached in ${fmtT(pk.t)}. Best ${fmtT(pk.bestTime)}.`:pk.active?`Platform ${pk.max} of ${PKN} · ${fmtT(pk.t)} · ${pk.falls} falls.`+(pk.savedCp?` Quit takes you back down; checkpoint ${pk.savedCp} stays saved.`:''):pk.savedCp?`Checkpoint ${pk.savedCp} is saved. Best so far: platform ${pk.best}.`:`${PKN} platforms, ${CPS.length} checkpoints. Best so far: platform ${pk.best}.`;
+  const bestT=pk.bestTime?` Best full climb ${fmtT(pk.bestTime)}.`:'';
+  $('mSkyInfo').textContent=pk.done?(pk.warp?`Summit reached from checkpoint ${pk.warpFrom} in ${fmtT(pk.t)}.`+bestT:`Summit reached in ${fmtT(pk.t)}. Best ${fmtT(pk.bestTime)}.`)
+    :pk.active?(pk.warp?`Teleport run from checkpoint ${pk.warpFrom}: platform ${pk.max} of ${PKN} · ${fmtT(pk.t)} · ${pk.falls} falls. It does not change your leaderboard time.`:`Platform ${pk.max} of ${PKN} · ${fmtT(pk.t)} · ${pk.falls} falls.`+(pk.savedCp?` Quit takes you back down; checkpoint ${pk.savedCp} stays saved.`:''))
+    :pk.savedCp?`Checkpoint ${pk.savedCp} is saved. Best so far: platform ${pk.best}.`:tpOn()?`You beat the climb.${bestT} Teleport to any checkpoint below.`:`${PKN} platforms, ${CPS.length} checkpoints. Best so far: platform ${pk.best}.`;
+  syncTp();
   $('lockNote').textContent=coarse?'':lockBlocked?'This window does not allow mouse capture, so drag on the beach to look around.':started?'Resume captures the mouse again. Esc frees it and brings you back here.':'Play captures the mouse, so moving it looks around. No dragging. Press Esc any time to free the mouse and pause.';
   $('nameIn').value=myName;$('nameIn').placeholder=nameOf();renderBoard();renderAcct();
   $('sens').value=sens;$('sensV').textContent=sens.toFixed(1)+'×';$('invBtn').textContent=invY?'Inverted':'Normal';$('invBtn').setAttribute('aria-pressed',invY);renderKeys()}
@@ -1581,7 +1589,7 @@ const hzLabel=zn=>zn.types.map(q=>HZNAME[q]).join(' · ');
 const zoneE=zn=>zn?(zn.n<=14?zn.n/14:1+(zn.n-14)/15*.3):0;
 const nextZone=st=>st<=HZ_START?((CPS.find(c=>c>st)||PKN)>HZ_START?HZONES[0]:null):zoneOf(st+1);
 const zoneLine=zn=>zn.types.length===1?HZLINE[zn.types[0]]:zn.n===HZONES.length-1||zn.n===14?`The final stretch: ${hzLabel(zn).toLowerCase()}. Everything at once.`:`Mixed stretch: ${hzLabel(zn).toLowerCase()}.`;
-const pk={cp:0,savedCp:0,savedT:0,falls:0,cpFlags:[],active:false,done:false,t:0,max:0,stand:-1,lastStand:-1,near:0,sect:-1,respawn:0,attempts:0,best:0,bestTime:0,alt:0};
+const pk={cp:0,savedCp:0,savedT:0,warp:false,warpFrom:0,falls:0,cpFlags:[],active:false,done:false,t:0,max:0,stand:-1,lastStand:-1,near:0,sect:-1,respawn:0,attempts:0,best:0,bestTime:0,alt:0};
 try{const sv=JSON.parse(localStorage.getItem('coco-pk')||'{}');pk.attempts=sv.a|0;pk.best=sv.b|0;pk.bestTime=+sv.t||0;pk.savedCp=CPSET.has(sv.cp)?sv.cp:0;pk.savedT=+sv.ct||0}catch(e){}
 const pkSave=()=>{try{localStorage.setItem('coco-pk',JSON.stringify({a:pk.attempts,b:pk.best,t:pk.bestTime,cp:pk.savedCp,ct:pk.savedT}))}catch(e){}markSaveDirty()};
 function genParkour(){const rnd=mulberry(20261127),A0=195*Math.PI/180;let a=A0,x=6,z=-12,y=baseH(6,-12)+.32,prevHalf=1.2;
@@ -1908,9 +1916,9 @@ const altLines=[[25,'You are 25 m up. The crabs look like crumbs.'],[60,'60 m. T
 function pkLogic(dt){const p=coco.position;
   if(pk.respawn>0){pk.respawn-=dt;if(pk.deadPos){p.copy(pk.deadPos);vel.set(0,0,0)}if(pk.respawn<=0)respawnStart();return}
   const st=pk.stand;
-  if(st===0){if(pk.active&&pk.cp===0)pk.active=false;if(pk.done)pk.done=false}
-  else if(st>0){if(!pk.active&&!pk.done){pk.active=true;pk.t=0;pk.max=0;pk.cp=0;pk.falls=0;pk.sect=-1;pk.alt=0;pk.mid=0;pk.attempts++;markFlags();pkSave();say('The sky climb begins. 2000 platforms, half of them in space. Checkpoint flags come often at first, then less and less.')}
-    if(pk.active&&CPSET.has(st)&&st>pk.cp){pk.cp=st;if(st>=pk.savedCp){pk.savedCp=st;pk.savedT=pk.t}markFlags();pkSave();toast('Checkpoint reached',`Platform ${st} · ${Math.round(PK[st].y1-PK[0].y1)} m up`+(nextZone(st)?` · next: ${hzLabel(nextZone(st))}`:''))}
+  if(st===0){if(pk.active&&pk.cp===0)pk.active=false;if(pk.done){pk.done=false;pk.warp=false}}
+  else if(st>0){if(!pk.active&&!pk.done){pk.active=true;pk.warp=false;pk.t=0;pk.max=0;pk.cp=0;pk.falls=0;pk.sect=-1;pk.alt=0;pk.mid=0;pk.attempts++;markFlags();pkSave();say('The sky climb begins. 2000 platforms, half of them in space. Checkpoint flags come often at first, then less and less.')}
+    if(pk.active&&CPSET.has(st)&&st>pk.cp){pk.cp=st;if(!pk.warp&&st>=pk.savedCp){pk.savedCp=st;pk.savedT=pk.t}markFlags();pkSave();toast('Checkpoint reached',`Platform ${st} · ${Math.round(PK[st].y1-PK[0].y1)} m up`+(nextZone(st)?` · next: ${hzLabel(nextZone(st))}`:''))}
     if(pk.active&&st>pk.max){pk.max=st;if(st>pk.best){pk.best=st;pkSave()}const s=sectOf(st);if(s!==pk.sect){pk.sect=s;toast(`Section ${s+1} of ${SECT.length}`,SECT[s][1])}
       const h=PK[st].y1-PK[0].y1;for(const[a,l]of altLines)if(h>=a&&pk.alt<a){pk.alt=a;say(l)}if(st===MID&&!pk.mid){pk.mid=1;complete('sky');toast('The top of the sky!',`1000 platforms in ${fmtT(pk.t)} · the climb goes on into space`);say('You touched the sky. Through the ring, the climb carries on into space.')}if(st===PKN)pkFinish()}}
   else if(pk.active&&grounded)pkFail();
@@ -1925,21 +1933,36 @@ function pkFail(){if(pk.max>pk.best)pk.best=pk.max;pk.falls++;pkSave();
   say(`You fell from platform ${pk.max}. Back to ${pk.cp?'checkpoint '+pk.cp:'the start'}.`);pk.respawn=1.8;$('fade').classList.add('on')}
 function respawnAt(i){const d=PK[i];coco.visible=true;pk.deadPos=null;hzReset();coco.position.set(d.cx,d.y1+R+.03,d.cz);vel.set(0,0,0);pk.near=i;pk.max=i;pk.sect=sectOf(i);pk.stand=pk.lastStand=-1;flingFly=null;cannon=null;camTarget.copy(coco.position);setTimeout(()=>$('fade').classList.remove('on'),150)}
 function respawnStart(){respawnAt(pk.active?pk.cp:0)}
-function pkFinish(){pk.active=false;pk.done=true;pk.best=PKN;pk.savedCp=0;pk.savedT=0;if(!pk.bestTime||pk.t<pk.bestTime)pk.bestTime=pk.t;pkSave();complete('sky');complete('space');setGold(true);
-  toast('You reached the stars!',`2000 platforms in ${fmtT(pk.t)} with ${pk.falls} falls`);say('You stand on the moon. You are now a golden coconut. Forever.')}
+function pkFinish(){const first=!tpOn();pk.active=false;pk.done=true;pk.best=PKN;
+  /* a teleport run skipped part of the climb: it keeps the real saved checkpoint and never sets the leaderboard time */
+  if(!pk.warp){pk.savedCp=0;pk.savedT=0;if(!pk.bestTime||pk.t<pk.bestTime)pk.bestTime=pk.t}pkSave();complete('sky');complete('space');setGold(true);
+  unlockMouse();/* you won: the mouse is yours again (click the beach to look around) */
+  toast('You reached the stars!',pk.warp?`From checkpoint ${pk.warpFrom} in ${fmtT(pk.t)} with ${pk.falls} falls`:`2000 platforms in ${fmtT(pk.t)} with ${pk.falls} falls`+(first?` · Teleport unlocked: ${coarse?'Menu':'Esc'} → Sky climb`:''));
+  say(first?'You stand on the moon. You are now a golden coconut. Forever. And now you can teleport to any checkpoint.':'You stand on the moon. You are now a golden coconut. Forever.')}
 let isGold=false;try{isGold=localStorage.getItem('coco-gold')==='1'}catch(e){}
 function setGold(on){isGold=on;body.children[0].material=on?M.gold:M.husk;fuzz.visible=!on;try{localStorage.setItem('coco-gold',on?'1':'0')}catch(e){}markSaveDirty()}
 /* sky climb from the menu: back to this run's checkpoint, continue from the saved one, or quit to the start (the saved checkpoint stays) */
 $('pkBack').addEventListener('click',e=>{e.stopPropagation();if(state!=='coco'||!pk.active||!pk.cp)return;respawnAt(pk.cp);say(`Back at checkpoint ${pk.cp}.`);closeMenu(e.detail>0)});
 $('pkCont').addEventListener('click',e=>{e.stopPropagation();if(state!=='coco'||!pk.savedCp)return;
-  pk.active=true;pk.done=false;pk.cp=pk.savedCp;pk.t=pk.savedT;pk.alt=0;markFlags();respawnAt(pk.cp);say(`Back at checkpoint ${pk.cp}. Carry on upwards.`);closeMenu(e.detail>0)});
+  pk.active=true;pk.done=false;pk.warp=false;pk.cp=pk.savedCp;pk.t=pk.savedT;pk.alt=0;markFlags();respawnAt(pk.cp);say(`Back at checkpoint ${pk.cp}. Carry on upwards.`);closeMenu(e.detail>0)});
 $('pkGo').addEventListener('click',e=>{e.stopPropagation();if(state!=='coco')return;const quit=pk.active;
-  if(quit){if(pk.max>pk.best)pk.best=pk.max;pk.active=false;pkSave()}markFlags();respawnAt(0);
+  if(quit){if(pk.max>pk.best)pk.best=pk.max;pk.active=false;pk.warp=false;pkSave()}markFlags();respawnAt(0);
   say(quit?(pk.savedCp?`You quit the climb and slide back down. Checkpoint ${pk.savedCp} is saved: Esc, then Continue, whenever you like.`:'You quit the climb and slide back down to the start.'):'You are at the start of the sky climb. Jump onto the first post when ready.');closeMenu(e.detail>0)});
+/* beat the climb once (platform 2000) and you can teleport to any checkpoint from the menu */
+const tpOn=()=>pk.best>=PKN;let tpPick=0;
+function syncTp(){const on=tpOn()&&PK.length>PKN;$('tpRow').hidden=!on;if(!on)return;const sel=$('tpSel');
+  if(!sel.options.length)for(const c of CPS){const o=document.createElement('option');o.value=c;const m=PK[c].y1-PK[0].y1;o.textContent=`Checkpoint ${c} · ${m<10?m.toFixed(1):Math.round(m)} m · ${SECT[sectOf(c)][1]}`;sel.appendChild(o)}
+  sel.value=String(tpPick||(pk.active&&pk.cp)||CPS[CPS.length-1])}
+$('tpSel').addEventListener('change',()=>{tpPick=+$('tpSel').value||0});
+$('tpGo').addEventListener('click',e=>{e.stopPropagation();const c=+$('tpSel').value;if(state!=='coco'||!tpOn()||!CPSET.has(c))return;tpPick=c;
+  if(pk.active&&pk.max>pk.best)pk.best=pk.max;
+  const h=PK[c].y1-PK[0].y1;pk.alt=0;for(const[a]of altLines)if(h>=a)pk.alt=a;
+  pk.active=true;pk.done=false;pk.warp=true;pk.warpFrom=c;pk.cp=c;pk.t=0;pk.falls=0;pk.mid=c>=MID?1:0;markFlags();respawnAt(c);
+  const nz=nextZone(c);say(`Teleported to checkpoint ${c}, ${Math.round(h)} m up.`+(nz?` Next: ${hzLabel(nz).toLowerCase()}.`:''));closeMenu(e.detail>0)});
 function pkHud(){const p=coco.position,d0=Math.hypot(p.x-PK[0].cx,p.z-PK[0].cz),show=pk.active||pk.done||d0<25||pk.respawn>0||pk.savedCp>0;$('pk').style.display=show?'flex':'none';if(!show)return;
   const cur=pk.active?pk.max:pk.done?PKN:0,h=Math.max(0,(pk.active?PK[pk.max].y1:p.y-R)-PK[0].y1);
   const mk=coarse?'Menu':'Esc';
-  $('pkInfo').textContent=pk.done?`Summit reached in ${fmtT(pk.t)} · Best ${fmtT(pk.bestTime)}`:pk.active?`Platform ${cur} / ${PKN} · ${h.toFixed(0)} m · ${fmtT(pk.t)} · Checkpoint ${pk.cp||'start'}`:pk.savedCp>0?`Checkpoint ${pk.savedCp} saved · ${mk} → Continue`:`${PKN} platforms · ${CPS.length} checkpoints · Best ${pk.best}`}
+  $('pkInfo').textContent=pk.done?(pk.warp?`Summit reached from checkpoint ${pk.warpFrom} in ${fmtT(pk.t)}`:`Summit reached in ${fmtT(pk.t)} · Best ${fmtT(pk.bestTime)}`):pk.active?`Platform ${cur} / ${PKN} · ${h.toFixed(0)} m · ${fmtT(pk.t)} · Checkpoint ${pk.cp||'start'}`+(pk.warp?' · Teleported':''):pk.savedCp>0?`Checkpoint ${pk.savedCp} saved · ${mk} → Continue`:tpOn()?`Climb beaten · ${mk} → Teleport to any checkpoint`:`${PKN} platforms · ${CPS.length} checkpoints · Best ${pk.best}`}
 
 /* =================== main loop =================== */
 const ray=new T.Raycaster(),tmpV=new T.Vector3(),lookV=new T.Vector3();let hudT=0,ii=0;
