@@ -1217,6 +1217,7 @@ function jump(){if(state!=='coco'||shopOpen||aiming)return;
   if(!grounded){spaceAir=true;if(pounding||inWater)return;const mj=own.triple?2:own.dj?1:0;if(airJ>=mj)return;
     airJ++;dashT=0;flingFly=null;cannon=null;vel.y=own.spring?4.4:3.6;const p=coco.position;for(let k=0;k<14;k++){const a=k/14*6.283;spray(puffP,p.x,p.y-R*.6,p.z,1,.1,1.2,Math.cos(a)*1.4,Math.sin(a)*1.4)}
     if(!flags.dj1){flags.dj1=1;say('You jumped off nothing. The crab was right.')}return}
+  if(padBackJump())return;
   vel.y=inWater?(own.spring?3.2:2.6):(own.spring?4.9:3.9);grounded=false;jumps++;if(jumps>=5)complete('jump');if(jumps===1)say('You jump! Coconuts were never meant to fly. Yet here you are.')}
 const kname=e=>e.key.length===1?e.key.toLowerCase():e.key.toLowerCase();
 addEventListener('keydown',e=>{const k=kname(e);
@@ -1872,9 +1873,16 @@ function buildHazards(){
     else if(o.type==='bumper'){for(const b of o.list){const bg=new T.Group();const post=new T.Mesh(new T.CylinderGeometry(.15,.155,.22,20),bumpM);post.position.y=.11;post.castShadow=true;bg.add(post);
         const cap=new T.Mesh(new T.CylinderGeometry(.165,.165,.04,20),capM);cap.position.y=.23;bg.add(cap);bg.position.set(b.bx,0,b.bz);g.add(bg);b.m=bg}}
     g.visible=false;scene.add(g);o.g=g}}
-function padLaunch(o){const p=coco.position,n=PK[o.i+1];if(!n)return;const ty=n.y1+R+.01,apex=Math.max(p.y,ty)+.9,vy=Math.sqrt(2*G*(apex-p.y)),tt=vy/G+Math.sqrt(Math.max(0,2*(apex-ty)/G));
+function padBackJump(){const st=pk.stand,pd=st>0?PK[st-1]:null;if(!pd||pd.haz!=='pad'||PK[st].haz==='pad'||pk.respawn>0)return false;
+  const p=coco.position;let dx=pd.cx-p.x,dz=pd.cz-p.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+  const sp=Math.hypot(vel.x,vel.z);if(sp<.3||(vel.x*dx+vel.z*dz)/sp<.5)return false;/* only when you are rolling towards the pad */
+  flingTo(pd);if(!flags.padBack2){flags.padBack2=1;say('Back down to the jump pad.')}return true}
+function padLaunch(o){const back=pk.prevPlat>o.i&&o.i>0;flingTo(PK[back?o.i-1:o.i+1]);if(!PK[back?o.i-1:o.i+1])return;
+  o.cd=.7;o.sq=1;if(back&&!flags.padBack){flags.padBack=1;say('Walking back down? The pad throws you back the way you came.')}}
+/* a homing arc onto platform n (jump pads, and the jump back down to a pad) */
+function flingTo(n){const p=coco.position;if(!n)return;const ty=n.y1+R+.01,apex=Math.max(p.y,ty)+.9,vy=Math.sqrt(2*G*(apex-p.y)),tt=vy/G+Math.sqrt(Math.max(0,2*(apex-ty)/G));
   cancelAim();dashT=0;pounding=false;cannon=null;gliding=false;flingFly={p0:p.clone(),v0:new T.Vector3((n.cx-p.x)/tt,vy,(n.cz-p.z)/tt),t:0};vel.copy(flingFly.v0);grounded=false;airJ=0;airDash=false;spaceAir=false;
-  o.cd=.7;o.sq=1;shakeT=Math.max(shakeT,.12);for(let j=0;j<16;j++){const an=j/16*6.283;spray(puffP,p.x,p.y-R*.7,p.z,1,.1,1.2,Math.cos(an)*1.6,Math.sin(an)*1.6)}
+  shakeT=Math.max(shakeT,.12);for(let j=0;j<16;j++){const an=j/16*6.283;spray(puffP,p.x,p.y-R*.7,p.z,1,.1,1.2,Math.cos(an)*1.6,Math.sin(an)*1.6)}
   if(!flags.pad1){flags.pad1=1;say('Boing. The pad throws you exactly where you need to go. Probably.')}}
 function hzKnock(vx,vy,vz,o,msgs){const p=coco.position;vel.set(vx,vy,vz);grounded=false;boostT=.7;flingFly=null;dashT=0;cannon=null;o.cd=.5;shakeT=Math.max(shakeT,.22);spray(puffP,p.x,p.y,p.z,18,.8,.8,vx*.2,vz*.2);quip(pick(msgs))}
 function hzReset(){for(const o of HZ)if(o.type==='crumble'&&o.st){const k=o.k,m=k.mesh;o.st=0;k.off=false;m.position.set(k.cx,k.y1-k.top,k.cz);m.rotation.set(0,0,0);m.scale.setScalar(1);m.visible=true}}
@@ -1938,6 +1946,7 @@ function pkCollide(p){let sup=false;pk.stand=-1;const a=Math.max(0,pk.near-30),b
     let nx=p.x-qx,ny=p.y-qy,nz=p.z-qz,d=Math.hypot(nx,ny,nz);if(d>=R)continue;
     if(d<1e-5){nx=0;ny=1;nz=0;p.y=top+R}else{nx/=d;ny/=d;nz/=d;const pen=R-d;p.x+=nx*pen;p.y+=ny*pen;p.z+=nz*pen}
     const vn=vel.x*nx+vel.y*ny+vel.z*nz;if(vn<0){vel.x-=nx*vn;vel.y-=ny*vn;vel.z-=nz*vn}if(ny>.6){sup=true;pk.stand=i}}
+  if(pk.stand>=0&&pk.stand!==pk.curPlat){pk.prevPlat=pk.curPlat;pk.curPlat=pk.stand}
   return sup}
 const fmtT=s=>s>=3600?`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`:`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 const altLines=[[25,'You are 25 m up. The crabs look like crumbs.'],[60,'60 m. The houses look like sugar cubes.'],[120,'120 m. A seagull passes below you. Below you.'],[200,'200 m. The sea is a sheet of hammered silver.'],[280,'280 m. You are in the clouds. They are damp and polite.'],[310,'310 m. Almost at the sky.'],[380,'380 m. The sky is going dark. Stars are coming out in the daytime.'],[460,'460 m. Space. The beach is a rumour now.'],[560,'560 m. The moon looks closer. It is.'],[650,'650 m. Almost at the stars.']];
@@ -1959,7 +1968,7 @@ function pkDie(msg){if(pk.respawn>0||state!=='coco')return;const p=coco.position
   say(`${msg} Back to ${pk.active&&pk.cp?'checkpoint '+pk.cp:'the start'}.`);pk.respawn=1.6;setTimeout(()=>{if(pk.respawn>0)$('fade').classList.add('on')},700)}
 function pkFail(){if(pk.max>pk.best)pk.best=pk.max;pk.falls++;pkSave();
   say(`You fell from platform ${pk.max}. Back to ${pk.cp?'checkpoint '+pk.cp:'the start'}.`);pk.respawn=1.8;$('fade').classList.add('on')}
-function respawnAt(i){const d=PK[i];coco.visible=true;pk.deadPos=null;hzReset();coco.position.set(d.cx,d.y1+R+.03,d.cz);vel.set(0,0,0);pk.near=i;pk.max=i;pk.sect=sectOf(i);pk.stand=pk.lastStand=-1;flingFly=null;cannon=null;camTarget.copy(coco.position);setTimeout(()=>$('fade').classList.remove('on'),150)}
+function respawnAt(i){const d=PK[i];coco.visible=true;pk.deadPos=null;hzReset();coco.position.set(d.cx,d.y1+R+.03,d.cz);vel.set(0,0,0);pk.near=i;pk.max=i;pk.sect=sectOf(i);pk.stand=pk.lastStand=pk.curPlat=pk.prevPlat=-1;flingFly=null;cannon=null;camTarget.copy(coco.position);setTimeout(()=>$('fade').classList.remove('on'),150)}
 function respawnStart(){respawnAt(pk.active?pk.cp:0)}
 function pkFinish(){pk.active=false;pk.done=true;pk.best=PKN;pk.savedCp=0;pk.savedT=0;if(!pk.bestTime||pk.t<pk.bestTime)pk.bestTime=pk.t;pkSave();complete('sky');complete('space');setGold(true);
   toast('You reached the stars!',`2000 platforms in ${fmtT(pk.t)} with ${pk.falls} falls`);say('You stand on the moon. You are now a golden coconut. Forever.')}
