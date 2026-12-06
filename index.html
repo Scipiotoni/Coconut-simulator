@@ -65,7 +65,16 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .pad.move{left:16px;grid-template-columns:repeat(3,56px)}
 .pad.act{right:16px}.pad.act button{width:76px;height:76px;border-radius:50%;font-size:15px}
 .err{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;z-index:9}
-@media(pointer:coarse){.pad.move{display:grid}.pad.act{display:flex}.thought{bottom:210px}}
+@media(pointer:coarse){.pad.act{display:flex}.thought{bottom:210px}}
+/* phones: an analog joystick (touch anywhere in the bottom-left corner) and a full-screen button */
+.joy{position:fixed;left:0;bottom:0;width:min(50vw,300px);height:min(40vh,260px);display:none;z-index:2;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.joyBase{position:absolute;left:20px;bottom:20px;width:132px;height:132px;border-radius:50%;background:rgba(10,18,30,.34);border:1.5px solid rgba(255,255,255,.4);opacity:.7;transition:opacity .2s}
+.joy.on .joyBase{opacity:1;transition:none}
+.joyKnob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 2px 12px rgba(0,0,0,.35)}
+.fsBtn{position:fixed;top:calc(max(16px,2.2vw) + 48px);right:max(16px,2.2vw);width:40px;height:40px;display:none;place-items:center;border-radius:50%;color:#fff;cursor:pointer;z-index:3;padding:0}
+.fsBtn svg{width:20px;height:20px}.fsBtn .ex{display:none}.fsBtn.on .en{display:none}.fsBtn.on .ex{display:block}
+@media(pointer:coarse){.joy{display:block}.fsBtn{display:grid}.fsBtn[hidden]{display:none}.pk{top:auto;bottom:166px}.pkOn .thought{bottom:262px}}
+@media(pointer:coarse) and (orientation:landscape){.pk{bottom:12px}.thought,.pkOn .thought{bottom:62px;width:min(calc(100vw - 340px),660px);font-size:19px}}
 @media(max-width:600px){.left{width:min(220px,52vw)}.sub{display:none}}
 @media(prefers-reduced-motion:reduce){.thought,.toast{transition:none}}
 /* bananas, moves, the stall */
@@ -195,6 +204,7 @@ select.txt{cursor:pointer;color-scheme:dark}select.txt option{background:#14202e
 </div>
 
 <button class="menuBtn glass" id="menuBtn" aria-label="Open the menu"><kbd>Esc</kbd><span>Menu</span></button>
+<button class="fsBtn glass" id="fsBtn" aria-label="Full screen" hidden><svg class="en" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="ex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
 
 <div class="hud thought" id="thought">You are a coconut. This time, you can roll.</div>
 <div class="hud toast glass" id="toast"></div>
@@ -212,10 +222,7 @@ select.txt{cursor:pointer;color-scheme:dark}select.txt option{background:#14202e
 <div id="fade"></div><div id="hurt"></div>
 <div id="labels"></div>
 
-<div class="pad move" aria-label="Roll controls">
-  <span></span><button data-k="w" aria-label="Roll forward">▲</button><span></span>
-  <button data-k="a" aria-label="Roll left">◀</button><button data-k="s" aria-label="Roll back">▼</button><button data-k="d" aria-label="Roll right">▶</button>
-</div>
+<div class="joy" id="joy" aria-label="Roll joystick: drag in this corner to roll"><div class="joyBase" id="joyBase"><div class="joyKnob" id="joyKnob"></div></div></div>
 <div class="pad act"><button data-k=" " aria-label="Jump">Jump</button></div>
 <div class="pad mv" aria-label="Tools"><button id="useBtn" hidden>Use</button><button id="toolsBtn" hidden>Tools</button></div>
 <div class="hud aimHud glass" id="aimHud"><div class="aimTop"><b>Sling</b><span id="aimInfo"></span></div><div class="pw"><i id="aimPw"></i></div>
@@ -266,8 +273,10 @@ select.txt{cursor:pointer;color-scheme:dark}select.txt option{background:#14202e
 {
 if(!window.THREE){document.getElementById('err').style.display='grid';document.getElementById('load').classList.remove('on');throw new Error('no three')}
 const T=THREE,$=id=>document.getElementById(id),canvas=$('c');
+/* phones (touch as the main pointer) get a lighter, safer renderer; desktop is unchanged */
+const PHONE=matchMedia('(pointer:coarse)').matches;
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio,PHONE?1.5:1.75));
 renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,0.02,4000);
@@ -338,7 +347,7 @@ function mkCanvas(w,h,draw){const cv=document.createElement('canvas');cv.width=w
 const rgb=(c,f)=>[c[0]*f,c[1]*f,c[2]*f];
 
 /* =================== globals filled by init =================== */
-let TX={},M={},sky,skyEnv,skyMat,sunL,hemi,pmrem,envRT=null,waterNear,waterFar,coco,body,fuzz,cocoGeoMain,smallCocoGeo,sprout,frondGeos;
+let TX={},M={},sky,skyEnv,skyMat,sunL,hemi,pmrem,envRT=null,envCube=null,waterNear,waterFar,coco,body,fuzz,cocoGeoMain,smallCocoGeo,sprout,frondGeos;
 const COL=[],BLOCK=[],PALMS=[],HOUSES=[],LIGHTS=[],LAMPMATS=[],crabs=[],shells=[],BANANAS=[],BSPOTS=[];
 const sunDir=new T.Vector3();let tod='sunset';
 
@@ -770,7 +779,8 @@ async function buildWorld(){
   mkT(120,60,120,60,0,-15,1);mkT(600,600,240,240,0,0,2);
   await step('Filling the Mediterranean…',78);
   {const g=new T.PlaneGeometry(220,150,330,225);g.rotateX(-Math.PI/2);g.translate(0,0,-90);waterNear=new T.Mesh(g,waterMaterial(false));waterNear.position.y=SEA;waterNear.receiveShadow=true;waterNear.frustumCulled=false;scene.add(waterNear);
-   const g2=new T.PlaneGeometry(6000,6000,1,1);g2.rotateX(-Math.PI/2);waterFar=new T.Mesh(g2,waterMaterial(true));waterFar.position.y=SEA-.04;waterFar.frustumCulled=false;scene.add(waterFar)}
+   const g2=new T.PlaneGeometry(6000,6000,1,1);g2.rotateX(-Math.PI/2);waterFar=new T.Mesh(g2,waterMaterial(true));waterFar.position.y=SEA-.04;waterFar.frustumCulled=false;scene.add(waterFar);
+   if(PHONE){waterNear.material=plainWater(false);waterFar.material=plainWater(true)}}
   await step('Growing palm trees…',84);
   frondGeos=[frondGeo(4.5),frondGeo(3.8),frondGeo(.8)];
   [[-9,6,8.5,.3,-.25],[12,4,9.5,-.25,.1],[-17,-12,8.5,.1,-.4],[21,-15,9,-.2,-.35],[-4,-17,7.5,-.15,-.45],[30,2,8,-.3,.1],[-30,8,9,.3,0],[38,-9,9,-.3,-.2],[-40,-5,10,.3,-.2],[-13,36,9,.15,.1],[15,37,10,-.1,.2],[0,18.5,8,.05,-.3]].forEach(a=>addPalm(...a));
@@ -805,7 +815,13 @@ function setTime(k){const p=TOD[k];tod=k;const sd=dirFrom(p.el,p.az);skyMat.unif
   renderer.toneMappingExposure=p.exp;scene.fog.color.set(p.fog);scene.fog.density=p.fd;fuzz.material.opacity=p.night?.15:.5;
   for(const L of LIGHTS)L.intensity=p.lamp;for(const m of LAMPMATS)m.emissiveIntensity=p.night?2.2:.4;
   if(M.sprite)M.sprite.color.set({morning:0xffeee0,noon:0xffffff,sunset:0xffb48e,night:0x3a4660}[k]);if(M.cloud){M.cloud.emissive.set({morning:0xf3dcc8,noon:0xc6d8ea,sunset:0xf0a080,night:0x1a2238}[k]);M.cloud.emissiveIntensity=p.night?.3:.22}
-  skyMat.uniforms.uDisk.value=0;if(envRT)envRT.dispose();envRT=pmrem.fromScene(skyEnv,.01);scene.environment=envRT.texture;skyMat.uniforms.uDisk.value=1;
+  skyMat.uniforms.uDisk.value=0;
+  /* phones: r128's PMREM packs the light into RGBE, whose decode breaks on some phone GPUs and turns every surface white.
+     A plain 8-bit cube camera gives the same kind of reflections without that step. */
+  if(PHONE){if(!envCube)envCube=new T.CubeCamera(.1,100,new T.WebGLCubeRenderTarget(128,{format:T.RGBAFormat,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}));
+    const tm=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;envCube.update(renderer,skyEnv);renderer.toneMapping=tm;scene.environment=safeLvl?null:envCube.renderTarget.texture}
+  else{if(envRT)envRT.dispose();envRT=pmrem.fromScene(skyEnv,.01);scene.environment=envRT.texture}
+  skyMat.uniforms.uDisk.value=1;if(safeAmb)safeAmb.intensity=p.night?.18:.55;if(safeSky)safeSky.color.set(p.fog);
   document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===k));try{localStorage.setItem('coco-tod',k)}catch(e){}}
 
 /* =================== HUD =================== */
@@ -873,7 +889,7 @@ function renderTools(){const ul=$('toolList');ul.innerHTML='';
     li.addEventListener('click',e=>{e.stopPropagation();chooseTool(i)});ul.appendChild(li)})}
 function openTools(){if(state!=='coco'||shopOpen||menuOn||toolsOn)return;cancelAim();
   if(!hasTools()){quip('You have no tools yet. The crab at the banana stall sells them for bananas.');return}
-  toolsOn=true;for(const k in keys)keys[k]=false;toolAcc=0;const i=TOOLS.indexOf(equipped);toolSel=i<0?0:i;renderTools();$('tools').classList.add('on')}
+  toolsOn=true;clearKeys();toolAcc=0;const i=TOOLS.indexOf(equipped);toolSel=i<0?0:i;renderTools();$('tools').classList.add('on')}
 function closeTools(){if(!toolsOn)return;toolsOn=false;$('tools').classList.remove('on')}
 function toolMove(d){for(let k=1;k<=TOOLS.length;k++){const j=((toolSel+d*k)%TOOLS.length+TOOLS.length)%TOOLS.length;if(own[TOOLS[j]]){toolSel=j;break}}renderTools()}
 function chooseTool(i){const id=TOOLS[i];if(!id)return;toolSel=i;
@@ -886,7 +902,7 @@ function renderShop(){$('shopBan').textContent=bananas;const ul=$('shopList');ul
     const pr=document.createElement('span');pr.className='pr';pr.textContent=o?'✓ Owned':lock?`Needs ${SHOP.find(q=>q.id===s.req).name}`:`${s.price} 🍌`;
     li.append(n,mid,pr);li.addEventListener('click',e=>{e.stopPropagation();buy(i)});ul.appendChild(li)})}
 function scrollSel(){const li=$('shopList').children[shopSel];if(li)li.scrollIntoView({block:'nearest'})}
-function openShop(){if(state!=='coco'||!onStall||shopOpen)return;cancelAim();shopOpen=true;for(const k in keys)keys[k]=false;if(locked){relockShop=true;unlockMouse()}
+function openShop(){if(state!=='coco'||!onStall||shopOpen)return;cancelAim();shopOpen=true;clearKeys();if(locked){relockShop=true;unlockMouse()}
   const f=SHOP.findIndex(s=>!own[s.id]&&!(s.req&&!own[s.req]));shopSel=f<0?0:f;renderShop();$('shop').classList.add('on');$('shopTip').classList.remove('on');
   if(!flags.shopHi){flags.shopHi=1;say('The crab adjusts its hat. It has been expecting you.')}}
 function closeShop(click){if(!shopOpen)return;shopOpen=false;$('shop').classList.remove('on');if(relockShop||click){relockShop=false;lockMouse(!!click)}}
@@ -1038,6 +1054,7 @@ function updateStall(dt,t){const p=coco.position;
 /* moves */
 function faceDir(){const fx=-Math.sin(th),fz=-Math.cos(th),rx=Math.cos(th),rz=-Math.sin(th);let ix=0,iz=0;
   if(keys.w||keys.arrowup){ix+=fx;iz+=fz}if(keys.s||keys.arrowdown){ix-=fx;iz-=fz}if(keys.d||keys.arrowright){ix+=rx;iz+=rz}if(keys.a||keys.arrowleft){ix-=rx;iz-=rz}
+  if(joy.m>0){ix+=fx*joy.y+rx*joy.x;iz+=fz*joy.y+rz*joy.x}
   const l=Math.hypot(ix,iz);if(l>0)return[ix/l,iz/l];const s=Math.hypot(vel.x,vel.z);if(s>.3)return[vel.x/s,vel.z/s];return[fx,fz]}
 const canAct=id=>state==='coco'&&!shopOpen&&!aiming&&own[id];
 /* coconut sling: hold to aim along a previewed arc, release to fling along exactly that arc */
@@ -1056,7 +1073,8 @@ function releaseFling(){if(!aiming)return;cancelAim();if(state!=='coco'||!ground
   if(!flags.fling1){flags.fling1=1;say('You fling yourself. You are your own catapult now.')}}
 function updateAim(dt){if(!aiming)return;if(state!=='coco'||shopOpen||!grounded){cancelAim();return}
   const f=keys.shift?.22:1;if(keys.a||keys.arrowleft)tth+=1.5*f*dt;if(keys.d||keys.arrowright)tth-=1.5*f*dt;
-  if(keys.w||keys.arrowup)flingPow=Math.min(1,flingPow+.5*f*dt);if(keys.s||keys.arrowdown)flingPow=Math.max(0,flingPow-.5*f*dt)}
+  if(keys.w||keys.arrowup)flingPow=Math.min(1,flingPow+.5*f*dt);if(keys.s||keys.arrowdown)flingPow=Math.max(0,flingPow-.5*f*dt);
+  if(joy.m>0){tth-=1.5*joy.x*dt;flingPow=clamp(flingPow+.5*joy.y*dt,0,1)}}
 function aimPreview(t){if(!aiming)return;const F=aimFx,p=coco.position,[dx,dz]=aimDir(),v=flingSpeed(),vh=v*Math.cos(FA),vy=v*Math.sin(FA),reach=vh*3.4+1,P=F.pos;
   const cands=[];for(const b of COL)if(b.x1>p.x-reach&&b.x0<p.x+reach&&b.z1>p.z-reach&&b.z0<p.z+reach)cands.push(b);
   let n=0,land=null,kind='',lk=-1,px=p.x,py=p.y,pz=p.z;
@@ -1234,7 +1252,21 @@ addEventListener('keydown',e=>{const k=kname(e);
   if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){if(k==='e')useTool();else if(k==='f'){e.preventDefault();openTools()}
     else if(k==='b'){if(onStall)openShop();else quip('B is for the banana stall. You have to climb up onto it first.')}}
   keys[k]=true;startMusic()});
-addEventListener('keyup',e=>{const k=kname(e);keys[k]=false;if(k==='e')useToolUp()});addEventListener('blur',()=>{for(const k in keys)keys[k]=false;cancelAim()});
+addEventListener('keyup',e=>{const k=kname(e);keys[k]=false;if(k==='e')useToolUp()});addEventListener('blur',()=>{clearKeys();cancelAim()});
+/* phones: analog joystick. Touch anywhere in the bottom-left corner; the stick centres under your thumb.
+   Push a little to creep, push to the edge to roll at full speed. */
+const joy={x:0,y:0,m:0,id:null,cx:0,cy:0},JR=50;
+function clearKeys(){for(const k in keys)keys[k]=false;joyReset()}
+function joyReset(){joy.x=joy.y=joy.m=0;joy.id=null;const b=$('joyBase');b.style.left=b.style.top=b.style.bottom='';$('joyKnob').style.transform='';$('joy').classList.remove('on')}
+function joyMove(e){let dx=e.clientX-joy.cx,dy=e.clientY-joy.cy;const d=Math.hypot(dx,dy),k=d>JR?JR/d:1;$('joyKnob').style.transform=`translate(${dx*k}px,${dy*k}px)`;
+  const m=Math.min(1,d/JR),mm=m<.18?0:(m-.18)/.82;joy.m=mm;joy.x=d>0?dx/d*mm:0;joy.y=d>0?-dy/d*mm:0}
+{const z=$('joy');
+  z.addEventListener('pointerdown',e=>{if(joy.id!==null)return;e.preventDefault();startMusic();joy.id=e.pointerId;try{z.setPointerCapture(e.pointerId)}catch(er){}
+    const r=z.getBoundingClientRect(),h=66;joy.cx=clamp(e.clientX,r.left+h+4,r.right-h);joy.cy=clamp(e.clientY,r.top+h,r.bottom-h-4);
+    const b=$('joyBase');b.style.left=(joy.cx-r.left-h)+'px';b.style.top=(joy.cy-r.top-h)+'px';b.style.bottom='auto';z.classList.add('on');joyMove(e)});
+  z.addEventListener('pointermove',e=>{if(e.pointerId===joy.id){e.preventDefault();joyMove(e)}});
+  const end=e=>{if(e.pointerId===joy.id)joyReset()};for(const ev of['pointerup','pointercancel','lostpointercapture'])z.addEventListener(ev,end);
+  z.addEventListener('contextmenu',e=>e.preventDefault())}
 document.querySelectorAll('.pad button[data-k]').forEach(b=>{const k=b.dataset.k,on=e=>{e.preventDefault();startMusic();if(k===' ')jump();keys[k]=true},off=()=>keys[k]=false;
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
 /* mouse look: click the beach to capture the mouse, then just move it. Dragging stays as the fallback
@@ -1251,7 +1283,7 @@ function lockFailed(){if(locked||lockBlocked)return;const ask=lockAsk;lockAsk=0;
 function unlockMouse(){if(!locked)return;lockQuiet=true;document.exitPointerLock()}
 document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement===canvas;
   if(locked){lockAsk=0;drag=null;if(paused||shopOpen||state==='tree')unlockMouse();return}
-  if(!was)return;lastUnlock=performance.now();for(const k in keys)keys[k]=false;
+  if(!was)return;lastUnlock=performance.now();clearKeys();
   if(lockQuiet)lockQuiet=false;else if(!shopOpen&&state!=='loading')openMenu()});
 document.addEventListener('pointerlockerror',()=>lockFailed());
 document.addEventListener('mousemove',e=>{if(!locked||paused)return;
@@ -1266,9 +1298,17 @@ const up=()=>{drag=null;canvas.classList.remove('drag')};canvas.addEventListener
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(toolsOn){toolMove(Math.sign(e.deltaY));return}if(paused)return;trad=clamp(trad*(1+Math.sign(e.deltaY)*.1),.45,25)},{passive:false});
 
 /* the pause menu (also the start screen) */
-function openMenu(){if(menuOn||state==='loading')return;closeTools();menuOn=true;paused=true;menuAt=performance.now();cancelAim();drag=null;for(const k in keys)keys[k]=false;
+function openMenu(){if(menuOn||state==='loading')return;closeTools();menuOn=true;paused=true;menuAt=performance.now();cancelAim();drag=null;clearKeys();
   if(locked)unlockMouse();syncMenu();$('menu').classList.add('on');try{$('resumeBtn').focus({preventScroll:true})}catch(er){}}
-function closeMenu(click){if(!menuOn)return;menuOn=false;paused=false;$('menu').classList.remove('on');startMusic();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+/* phones: full screen hides the browser's address bar. Play goes full screen the first time; the button toggles it. */
+const fsRoot=document.documentElement,fsOK=PHONE&&!!(fsRoot.requestFullscreen||fsRoot.webkitRequestFullscreen)&&!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const isFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function enterFs(){if(!fsOK||isFs())return;try{const r=(fsRoot.requestFullscreen||fsRoot.webkitRequestFullscreen).call(fsRoot,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+function exitFs(){if(!isFs())return;try{const r=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+function syncFs(){const b=$('fsBtn'),on=isFs();b.hidden=!fsOK;b.classList.toggle('on',on);b.setAttribute('aria-label',on?'Leave full screen':'Full screen')}
+for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{syncFs();setTimeout(resize,80)});
+$('fsBtn').addEventListener('click',e=>{e.stopPropagation();e.currentTarget.blur();startMusic();isFs()?exitFs():enterFs()});syncFs();
+function closeMenu(click){if(!menuOn)return;if(!started)enterFs();menuOn=false;paused=false;$('menu').classList.remove('on');startMusic();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   if(!started){started=true;$('menuH').textContent='Paused';$('menuSub').textContent='The beach waits. It is good at that.';$('resumeBtn').textContent='Resume'}
   /* browsers refuse to re-capture for about a second after Esc, so wait that out (the click still counts) */
   const w=Math.max(0,1250-(performance.now()-lastUnlock));if(w>0)setTimeout(()=>lockMouse(click),w);else lockMouse(click)}
@@ -1316,13 +1356,14 @@ function boxCollide(p){let sup=false;for(const b of COL){if(p.x<b.x0-R||p.x>b.x1
 function physics(dt,t){
   const fx=-Math.sin(th),fz=-Math.cos(th),rx=Math.cos(th),rz=-Math.sin(th);let ix=0,iz=0;
   if(keys.w||keys.arrowup){ix+=fx;iz+=fz}if(keys.s||keys.arrowdown){ix-=fx;iz-=fz}if(keys.d||keys.arrowright){ix+=rx;iz+=rz}if(keys.a||keys.arrowleft){ix-=rx;iz-=rz}
+  if(joy.m>0){ix+=fx*joy.y+rx*joy.x;iz+=fz*joy.y+rz*joy.x}
   const il=Math.hypot(ix,iz),input=il>0&&!aiming;if(input){ix/=il;iz/=il}
   let acc=inWater?1.6:surf==='sand'?3.4:2.6;if(!grounded)acc*=.3;
   const tb=own.turbo?1.4:1;acc*=tb;for(const k in cd)cd[k]-=dt;
   const p=coco.position;if(pk.lastStand>=0){const k=PK[pk.lastStand];if(k.move){p.x+=k.dx;p.y+=k.dy;p.z+=k.dz}if(k.belt&&!flingFly&&!cannon){p.x+=k.belt[0]*dt;p.z+=k.belt[1]*dt}}
   if(cannon)return cannonStep(dt,t);
   if(flingFly&&(gliding||pounding||dashT>0))flingFly=null;
-  const hard=grounded&&!inWater&&surf!=='sand',slow=keys.shift?.38:1;
+  const hard=grounded&&!inWater&&surf!=='sand',slow=keys.shift?.38:joy.m>0?Math.min(1,.3+.85*joy.m):1;
   if(aiming&&grounded){vel.x=0;vel.z=0}
   else if(dashT>0){dashT-=dt;vel.x=dashDir.x*dashSpd;vel.z=dashDir.z*dashSpd;if(!grounded&&vel.y<0)vel.y*=Math.exp(-14*dt);if(Math.random()<.8)spray(puffP,p.x,p.y,p.z,2,.15,.6,-dashDir.x*.8,-dashDir.z*.8)}
   else if(hard){const vmax=2.2*tb*slow;if(input){const k=1-Math.exp(-12*dt);vel.x+=(ix*vmax-vel.x)*k;vel.z+=(iz*vmax-vel.z)*k}else{const e=Math.exp(-22*dt);vel.x*=e;vel.z*=e}}
@@ -1959,7 +2000,7 @@ $('tpGo').addEventListener('click',e=>{e.stopPropagation();const c=+$('tpSel').v
   const h=PK[c].y1-PK[0].y1;pk.alt=0;for(const[a]of altLines)if(h>=a)pk.alt=a;
   pk.active=true;pk.done=false;pk.warp=true;pk.warpFrom=c;pk.cp=c;pk.t=0;pk.falls=0;pk.mid=c>=MID?1:0;markFlags();respawnAt(c);
   const nz=nextZone(c);say(`Teleported to checkpoint ${c}, ${Math.round(h)} m up.`+(nz?` Next: ${hzLabel(nz).toLowerCase()}.`:''));closeMenu(e.detail>0)});
-function pkHud(){const p=coco.position,d0=Math.hypot(p.x-PK[0].cx,p.z-PK[0].cz),show=pk.active||pk.done||d0<25||pk.respawn>0||pk.savedCp>0;$('pk').style.display=show?'flex':'none';if(!show)return;
+function pkHud(){const p=coco.position,d0=Math.hypot(p.x-PK[0].cx,p.z-PK[0].cz),show=pk.active||pk.done||d0<25||pk.respawn>0||pk.savedCp>0;$('pk').style.display=show?'flex':'none';document.body.classList.toggle('pkOn',show);if(!show)return;
   const cur=pk.active?pk.max:pk.done?PKN:0,h=Math.max(0,(pk.active?PK[pk.max].y1:p.y-R)-PK[0].y1);
   const mk=coarse?'Menu':'Esc';
   $('pkInfo').textContent=pk.done?(pk.warp?`Summit reached from checkpoint ${pk.warpFrom} in ${fmtT(pk.t)}`:`Summit reached in ${fmtT(pk.t)} · Best ${fmtT(pk.bestTime)}`):pk.active?`Platform ${cur} / ${PKN} · ${h.toFixed(0)} m · ${fmtT(pk.t)} · Checkpoint ${pk.cp||'start'}`+(pk.warp?' · Teleported':''):pk.savedCp>0?`Checkpoint ${pk.savedCp} saved · ${mk} → Continue`:tpOn()?`Climb beaten · ${mk} → Teleport to any checkpoint`:`${PKN} platforms · ${CPS.length} checkpoints · Best ${pk.best}`}
@@ -1970,7 +2011,7 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 addEventListener('resize',resize);resize();
 const clock=new T.Clock();
 function frame(){const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,p=coco.position;
-  if(paused||toolsOn){renderer.render(scene,camera);return}
+  if(paused||toolsOn){renderer.render(scene,camera);whiteWatch();return}
   U.uTime.value=t;U.uSwash.value=.06*Math.sin(.5*t)+.035*Math.sin(.83*t+1.3);
   updateMovers();
   if(state==='coco'){age+=dt;updateAim(dt);const r=physics(dt,t);pkLogic(dt);needs(dt,r.input,r.hs);sprout.visible=growth>.02;sprout.position.set(p.x,p.y+R*.9,p.z);sprout.scale.setScalar(growth*1.4);updateShells(t);stallCheck();aimPreview(t);
@@ -2002,15 +2043,37 @@ function frame(){const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,p=c
   hudT-=dt;if(hudT<=0){hudT=.1;$('shopTip').classList.toggle('on',onStall&&!shopOpen&&!aiming&&state==='coco');$('grB').style.width=growth*100+'%';
     for(const ch of document.querySelectorAll('#moves [data-cd]')){const v=cd[ch.dataset.cd],c=v>.05&&(ch.dataset.cd==='fling'||ch.dataset.cd==='cannon');ch.lastChild.nodeValue=c?`${ch.dataset.label} ${v.toFixed(1)}s`:ch.dataset.label;ch.style.opacity=c?.55:1}
     $('age').textContent=`Age ${Math.floor(age/60)}:${String(Math.floor(age%60)).padStart(2,'0')}`;$('shellN').textContent=`Shells ${shellN}`;$('gen').textContent=`Gen ${gen}`;$('spd').textContent=`${(Math.hypot(vel.x,vel.z)*3.6).toFixed(1)} km/h`;pkHud()}
-  renderer.render(scene,camera);if(++frameN===3)checkWater()}
+  renderer.render(scene,camera);whiteWatch();if(++frameN===3)checkWater()}
 let frameN=0,SPACE_Y0=0,SPACE_Y1=0,spaceWas=false;const SPACE_FOG=new T.Color(0x070b1d);
+const plainWater=far=>new T.MeshStandardMaterial({color:far?0x0d4a5c:0x1c7f8a,roughness:.06,metalness:0,transparent:!far,opacity:.82,envMapIntensity:1.2});
 function checkWater(){for(const m of[waterNear,waterFar]){try{const pr=renderer.properties.get(m.material),pg=pr&&(pr.currentProgram||pr.program);
-  if(!pg||(pg.diagnostics&&pg.diagnostics.runnable===false)){console.warn('Water shader unavailable, using fallback');m.material=new T.MeshStandardMaterial({color:m===waterFar?0x0d4a5c:0x1c7f8a,roughness:.06,metalness:0,transparent:m!==waterFar,opacity:.82,envMapIntensity:1.2})}}catch(e){}}}
+  if(!pg||(pg.diagnostics&&pg.diagnostics.runnable===false)){console.warn('Water shader unavailable, using fallback');m.material=plainWater(m===waterFar)}}catch(e){}}}
+
+/* phones: if the picture still comes out (almost) all white, step down to simple materials that cannot blow out */
+let wdFrames=0,safeLvl=0,safeAmb=null,safeSky=null;
+function looksWhite(){const gl=renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,px=new Uint8Array(4);let w=0;
+  for(let j=1;j<=5;j++)for(let i=1;i<=5;i++){gl.readPixels(Math.floor(W*i/6),Math.floor(H*j/6),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);if(px[0]>235&&px[1]>235&&px[2]>235)w++}
+  return w>=20}
+function whiteWatch(){if(!PHONE||safeLvl>2)return;wdFrames++;if(wdFrames!==24&&wdFrames!==72&&wdFrames!==120)return;
+  let white=false;try{white=looksWhite()}catch(e){}if(!white)return;
+  if(safeLvl<2)safeGraphics(safeLvl+1);else{safeLvl=3;toast('Graphics trouble','This phone could not draw the beach. Updating Chrome may help.')}}
+function safeGraphics(lv){safeLvl=lv;scene.environment=null;
+  if(lv===1){renderer.shadowMap.enabled=false;const done=new Map();
+    const swap=m=>{if(!m||!m.isMeshStandardMaterial)return m;let n=done.get(m);if(n)return n;
+      n=new T.MeshLambertMaterial({map:m.map,emissiveMap:m.emissiveMap,emissiveIntensity:m.emissiveIntensity,transparent:m.transparent,opacity:m.opacity,side:m.side,vertexColors:m.vertexColors,alphaTest:m.alphaTest,depthWrite:m.depthWrite});
+      n.color=m.color;n.emissive=m.emissive;n.userData=m.userData;done.set(m,n);return n};
+    scene.traverse(o=>{if(o.material)o.material=Array.isArray(o.material)?o.material.map(swap):swap(o.material)});
+    for(const k in M){const v=M[k];if(Array.isArray(v))M[k]=v.map(swap);else if(v&&v.isMaterial)M[k]=swap(v)}
+    for(let i=0;i<LAMPMATS.length;i++)LAMPMATS[i]=swap(LAMPMATS[i]);for(const c of pk.cpFlags)c.mat=swap(c.mat);chunkMat=swap(chunkMat);
+    safeAmb=new T.AmbientLight(0xffffff,TOD[tod].night?.18:.55);scene.add(safeAmb)}
+  else{safeSky=new T.MeshBasicMaterial({color:TOD[tod].fog,side:T.BackSide,depthWrite:false,fog:false});sky.material=safeSky}
+  toast('Simpler graphics','This phone had trouble drawing the beach, so the game switched to simple graphics.')}
+if(PHONE)canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();const er=$('err');er.textContent='Your phone ran out of graphics memory. Tap here to reload the beach.';er.style.display='grid';er.onclick=()=>location.reload()});
 
 /* =================== init =================== */
 (async()=>{try{
   scene.fog=new T.FogExp2(0xe6a27c,.004);
-  sunL=new T.DirectionalLight(0xffffff,4);sunL.castShadow=true;sunL.shadow.mapSize.set(2048,2048);Object.assign(sunL.shadow.camera,{left:-11,right:11,top:11,bottom:-11,near:1,far:90});
+  sunL=new T.DirectionalLight(0xffffff,4);sunL.castShadow=true;sunL.shadow.mapSize.set(PHONE?1024:2048,PHONE?1024:2048);Object.assign(sunL.shadow.camera,{left:-11,right:11,top:11,bottom:-11,near:1,far:90});
   sunL.shadow.camera.updateProjectionMatrix();sunL.shadow.bias=-.0003;sunL.shadow.normalBias=.012;scene.add(sunL,sunL.target);hemi=new T.HemisphereLight(0xcfe3ff,0xc9a77a,.25);scene.add(hemi);pmrem=new T.PMREMGenerator(renderer);
   await makeTextures();makeMaterials();makeSky();await step('Growing a coconut…',63);buildCoconut();await buildWorld();
   let st0='sunset';try{st0=localStorage.getItem('coco-tod')||'sunset'}catch(e){}setTime(TOD[st0]?st0:'sunset');

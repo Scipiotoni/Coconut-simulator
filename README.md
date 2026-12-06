@@ -13,6 +13,13 @@ Everything runs in one page (`index.html`) plus the music (`coconut_song.mp3`). 
 
 Keep both files in the same folder: the page loads the song by its file name.
 
+## Playing on a phone
+
+- **Roll** with the joystick: put your thumb anywhere in the bottom-left corner and push. A small push creeps, a full push rolls at top speed.
+- **Look around** by dragging anywhere else on the screen. **Jump** is the round button on the right.
+- **Full screen**: tapping Play goes full screen, which hides the address bar. The square button under Menu switches it on and off. iPhone Safari does not let web pages go full screen, so the button is hidden there.
+- Phones use lighter graphics than computers. If a phone still draws the beach as a white screen, the game notices and switches to simple graphics by itself.
+
 ## Multiplayer
 
 Everyone who opens the site shares one beach. Outside Claude the game talks through a free public MQTT broker over secure websockets (`broker.emqx.io`, with `broker.hivemq.com` as a fallback), the same approach as Jackpot Tycoon. There are no accounts or servers to run.
